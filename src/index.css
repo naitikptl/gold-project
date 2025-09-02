@@ -1,0 +1,325 @@
+:root {
+  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+
+  color-scheme: light dark;
+  color: rgba(255, 255, 255, 0.87);
+  background-color: #242424;
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  font-weight: 500;
+  color: #646cff;
+  text-decoration: inherit;
+}
+a:hover {
+  color: #535bf2;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  place-items: center;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+h1 {
+  font-size: 3.2em;
+  line-height: 1.1;
+}
+
+button {
+  border-radius: 8px;
+  border: 1px solid transparent;
+  padding: 0.6em 1.2em;
+  font-size: 1em;
+  font-weight: 500;
+  font-family: inherit;
+  background-color: #1a1a1a;
+  cursor: pointer;
+  transition: border-color 0.25s;
+}
+button:hover {
+  border-color: #646cff;
+}
+button:focus,
+button:focus-visible {
+  outline: 4px auto -webkit-focus-ring-color;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color: #213547;
+    background-color: #ffffff;
+  }
+  a:hover {
+    color: #747bff;
+  }
+  button {
+    background-color: #f9f9f9;
+  }
+}
+
+/* Print Styles for Digital Receipt */
+@media print {
+  /* Hide elements that shouldn't be printed */
+  .no-print,
+  .receipt-actions,
+  button,
+  .btn,
+  nav,
+  .navbar,
+  .breadcrumb,
+  header,
+  footer:not(.receipt-footer) {
+    display: none !important;
+  }
+
+  /* Page setup */
+  @page {
+    size: A4;
+    margin: 0.5cm;
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+    font-family: 'Times New Roman', serif !important;
+    font-size: 12pt !important;
+    line-height: 1.4 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Digital Receipt Print Styles */
+  .digital-receipt {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: 1px solid #ddd !important;
+    page-break-inside: avoid;
+  }
+
+  /* Header styles */
+  .receipt-header {
+    background: #f8f9fa !important;
+    color: black !important;
+    text-align: center !important;
+    padding: 15pt !important;
+    border-bottom: 2px solid #333 !important;
+  }
+
+  .receipt-header h1 {
+    font-size: 18pt !important;
+    font-weight: bold !important;
+    margin-bottom: 8pt !important;
+    color: black !important;
+  }
+
+  .receipt-header p {
+    font-size: 10pt !important;
+    margin: 2pt 0 !important;
+    color: black !important;
+  }
+
+  /* Body styles */
+  .receipt-body {
+    padding: 15pt !important;
+  }
+
+  /* Section headings */
+  .receipt-body h4 {
+    font-size: 14pt !important;
+    font-weight: bold !important;
+    margin: 10pt 0 5pt 0 !important;
+    color: black !important;
+    border-bottom: 1px solid #333 !important;
+    padding-bottom: 2pt !important;
+  }
+
+  /* Text styles */
+  .receipt-body p,
+  .receipt-body span,
+  .receipt-body td,
+  .receipt-body th {
+    font-size: 10pt !important;
+    color: black !important;
+    margin: 2pt 0 !important;
+  }
+
+  /* Table styles */
+  .table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin: 10pt 0 !important;
+  }
+
+  .table th,
+  .table td {
+    border: 1px solid #333 !important;
+    padding: 5pt !important;
+    text-align: left !important;
+    font-size: 9pt !important;
+  }
+
+  .table th {
+    background: #f0f0f0 !important;
+    font-weight: bold !important;
+    text-align: center !important;
+  }
+
+  .table td.text-end {
+    text-align: right !important;
+  }
+
+  /* Badge styles for print */
+  .badge {
+    background: #f0f0f0 !important;
+    color: black !important;
+    border: 1px solid #333 !important;
+    padding: 2pt 4pt !important;
+    font-size: 8pt !important;
+    border-radius: 0 !important;
+  }
+
+  /* Summary section */
+  .bill-summary {
+    background: #f8f9fa !important;
+    border: 1px solid #333 !important;
+    padding: 10pt !important;
+    margin: 10pt 0 !important;
+  }
+
+  .bill-summary h5 {
+    font-size: 12pt !important;
+    font-weight: bold !important;
+    margin-bottom: 8pt !important;
+    color: black !important;
+    text-align: center !important;
+  }
+
+  .bill-summary .d-flex {
+    display: flex !important;
+    justify-content: space-between !important;
+    margin: 3pt 0 !important;
+  }
+
+  /* QR Code section */
+  .qr-section {
+    border: 1px solid #333 !important;
+    text-align: center !important;
+    padding: 10pt !important;
+    margin: 10pt 0 !important;
+  }
+
+  .qr-section h5 {
+    font-size: 11pt !important;
+    margin-bottom: 8pt !important;
+    color: black !important;
+  }
+
+  .qr-section p {
+    font-size: 8pt !important;
+    margin-top: 5pt !important;
+    color: black !important;
+  }
+
+  /* Footer styles */
+  .receipt-footer {
+    background: #f8f9fa !important;
+    color: black !important;
+    text-align: center !important;
+    padding: 10pt !important;
+    border-top: 1px solid #333 !important;
+    font-size: 9pt !important;
+  }
+
+  .receipt-footer p,
+  .receipt-footer small {
+    color: black !important;
+    margin: 2pt 0 !important;
+  }
+
+  /* Layout adjustments */
+  .container-fluid {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .row {
+    margin: 0 !important;
+  }
+
+  .col-md-6,
+  .col-md-4,
+  .col-md-8 {
+    width: 50% !important;
+    float: left !important;
+    padding: 5pt !important;
+  }
+
+  .col-md-4 {
+    width: 33.33% !important;
+  }
+
+  .col-md-8 {
+    width: 66.67% !important;
+  }
+
+  /* Ensure proper page breaks */
+  .digital-receipt {
+    page-break-inside: avoid;
+  }
+
+  .table {
+    page-break-inside: avoid;
+  }
+
+  /* Remove Bootstrap backgrounds and gradients */
+  .bg-warning,
+  .bg-light,
+  .bg-gradient,
+  .bg-primary,
+  .bg-success,
+  .bg-info {
+    background: #f8f9fa !important;
+    color: black !important;
+  }
+
+  /* Force black text everywhere */
+  .text-primary,
+  .text-success,
+  .text-info,
+  .text-warning,
+  .text-muted {
+    color: black !important;
+  }
+
+  /* Icons don't print well, so hide them or replace with text */
+  .fas,
+  .fa {
+    display: none !important;
+  }
+}
+
+/* Auto-filled shop information styling */
+.form-control[readonly] {
+  background-color: #f8f9fa !important;
+  border-color: #28a745 !important;
+  color: #495057 !important;
+}
+
+.form-control[readonly]:focus {
+  background-color: #f8f9fa !important;
+  border-color: #28a745 !important;
+  box-shadow: 0 0 0 0.2rem rgba(40, 167, 69, 0.25) !important;
+}

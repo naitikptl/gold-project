@@ -1,0 +1,432 @@
+/* App.css - Bootstrap-based styles for Gold Shop Management */
+
+/* Remove default margins and padding for full screen */
+* {
+  box-sizing: border-box;
+}
+
+body, html {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden;
+  padding-top: 60px; /* Add padding to account for fixed navbar */
+}
+
+/* Main application container - Full screen */
+.App {
+  min-height: 100vh;
+  width: 100vw;
+  background-color: #f8f9fa;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Remove Bootstrap container padding for full width */
+.container-fluid {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  margin: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+}
+
+/* Add some padding to content areas when using container-fluid */
+.container-fluid.px-4 {
+  padding-left: 1.5rem !important;
+  padding-right: 1.5rem !important;
+}
+
+/* Ensure navbar is full width and visible */
+.navbar {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  width: 100%;
+  background: linear-gradient(135deg, #0a57dcff 0%, #3588eeff 100%) !important;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  border-bottom: 1px solid #dee2e6;
+  position: fixed;
+  top: 0;
+  z-index: 1050;
+  flex-shrink: 0;
+  height: 60px;
+}
+
+/* Navbar brand and navigation items */
+.navbar-brand {
+  margin-right: auto;
+  color: white !important;
+}
+
+.navbar-nav {
+  margin-left: auto;
+}
+
+/* Ensure navbar content is visible */
+.navbar .nav-link {
+  color: rgba(255,255,255,0.9) !important;
+}
+
+.navbar .nav-link:hover {
+  color: white !important;
+}
+
+/* Main content area */
+.main-content {
+  flex: 1;
+  width: 100%;
+}
+
+/* Global content wrapper to account for fixed navbar */
+.content-wrapper {
+  padding-top: 1rem;
+  min-height: calc(100vh - 60px);
+}
+
+/* Hero section - Modern Attractive Design */
+.hero-section {
+  margin: 0;
+  margin-top: 3rem; /* 3rem top margin as requested */
+  width: 100%;
+  min-height: calc(100vh - 60px); /* Account for navbar height */
+  display: flex;
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  color: white;
+}
+
+.hero-gradient {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  z-index: 1;
+}
+
+.hero-pattern {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: 
+    radial-gradient(circle at 25% 25%, rgba(255,255,255,0.1) 2px, transparent 2px),
+    radial-gradient(circle at 75% 75%, rgba(255,255,255,0.1) 2px, transparent 2px);
+  background-size: 60px 60px;
+  z-index: 2;
+}
+
+.hero-content {
+  z-index: 3;
+  position: relative;
+  padding: 2rem 0;
+}
+
+.hero-badge {
+  display: inline-block;
+  padding: 12px 24px;
+  background: rgba(255, 215, 0, 0.9);
+  color: #333;
+  border-radius: 50px;
+  font-size: 1rem;
+  font-weight: 700;
+  backdrop-filter: blur(10px);
+  border: 2px solid rgba(255, 215, 0, 0.8);
+  margin-bottom: 1.5rem;
+  text-shadow: none;
+}
+
+.hero-title {
+  font-size: 4rem;
+  line-height: 1.1;
+  font-weight: 800;
+  color: white;
+  text-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+  margin-bottom: 1.5rem;
+}
+
+.text-gradient {
+  background: linear-gradient(45deg, #ffd700, #ffed4e);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.hero-subtitle {
+  font-size: 1.5rem;
+  line-height: 1.7;
+  opacity: 1;
+  color: #ffffff;
+  text-shadow: 0 3px 6px rgba(0, 0, 0, 0.7);
+  font-weight: 500;
+  margin-bottom: 2.5rem;
+  background: rgba(0, 0, 0, 0.4);
+  padding: 20px 25px;
+  border-radius: 15px;
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.hero-stats {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 15px;
+  padding: 20px;
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.stat-item {
+  text-align: center;
+}
+
+.stat-number {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: #ffd700;
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  opacity: 0.8;
+  margin-top: 4px;
+}
+
+.hero-buttons {
+  margin-top: 1rem;
+}
+
+.btn-hero-primary {
+  background: linear-gradient(45deg, #ffd700, #ffed4e);
+  border: none;
+  color: #333;
+  font-weight: 600;
+  box-shadow: 0 8px 25px rgba(255, 215, 0, 0.3);
+  transition: all 0.3s ease;
+}
+
+.btn-hero-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 35px rgba(255, 215, 0, 0.4);
+  color: #333;
+}
+
+.btn-hero-secondary {
+  background: transparent;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  color: white;
+  font-weight: 600;
+  backdrop-filter: blur(10px);
+  transition: all 0.3s ease;
+}
+
+.btn-hero-secondary:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.6);
+  color: white;
+  transform: translateY(-2px);
+}
+
+/* Hero Visual Effects */
+.hero-visual {
+  position: relative;
+  z-index: 3;
+}
+
+.hero-main-icon {
+  font-size: 10rem;
+  position: relative;
+  z-index: 5;
+  animation: float 3s ease-in-out infinite;
+}
+
+.floating-elements {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.floating-gem {
+  position: absolute;
+  font-size: 2rem;
+  opacity: 0.7;
+  animation: floatRotate 4s ease-in-out infinite;
+}
+
+.floating-gem-1 {
+  top: 20%;
+  left: 20%;
+  color: #ffd700;
+  animation-delay: -1s;
+}
+
+.floating-gem-2 {
+  top: 60%;
+  right: 25%;
+  color: #ffed4e;
+  animation-delay: -2s;
+}
+
+.floating-gem-3 {
+  bottom: 30%;
+  left: 30%;
+  color: #ffd700;
+  animation-delay: -3s;
+}
+
+.hero-rings {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.ring {
+  position: absolute;
+  border: 2px solid rgba(255, 215, 0, 0.3);
+  border-radius: 50%;
+  animation: pulse 3s ease-in-out infinite;
+}
+
+.ring-1 {
+  width: 200px;
+  height: 200px;
+  margin: -100px 0 0 -100px;
+  animation-delay: 0s;
+}
+
+.ring-2 {
+  width: 300px;
+  height: 300px;
+  margin: -150px 0 0 -150px;
+  animation-delay: -1s;
+}
+
+.ring-3 {
+  width: 400px;
+  height: 400px;
+  margin: -200px 0 0 -200px;
+  animation-delay: -2s;
+}
+
+/* Animations */
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-20px); }
+}
+
+@keyframes floatRotate {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-10px) rotate(90deg); }
+  50% { transform: translateY(-20px) rotate(180deg); }
+  75% { transform: translateY(-10px) rotate(270deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { 
+    transform: scale(1);
+    opacity: 0.3;
+  }
+  50% { 
+    transform: scale(1.1);
+    opacity: 0.6;
+  }
+}
+
+/* Minimum height utilities */
+.min-vh-75 {
+  min-height: 75vh;
+}
+
+.min-vh-100 {
+  min-height: 100vh;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .hero-title {
+    font-size: 2.8rem;
+    color: white;
+    text-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+  }
+  
+  .hero-subtitle {
+    font-size: 1.3rem;
+    color: #ffffff;
+    text-shadow: 0 3px 6px rgba(0, 0, 0, 0.7);
+    background: rgba(0, 0, 0, 0.4);
+    padding: 16px 20px;
+    border-radius: 12px;
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  
+  .hero-section {
+    min-height: calc(100vh - 60px);
+    text-align: center;
+    margin-top: 60px;
+  }
+  
+  .hero-main-icon {
+    font-size: 6rem;
+  }
+  
+  .hero-buttons .d-flex {
+    flex-direction: column;
+    align-items: center;
+  }
+  
+  .hero-buttons .btn {
+    width: 100%;
+    max-width: 300px;
+  }
+  
+  .hero-badge {
+    padding: 10px 20px;
+    font-size: 0.9rem;
+  }
+}
+
+/* Custom blue theme to match your requirements */
+.btn-primary {
+  background-color: #007bff;
+  border-color: #007bff;
+}
+
+.btn-primary:hover {
+  background-color: #0056b3;
+  border-color: #004085;
+}
+
+/* Black buttons as requested */
+.btn-dark {
+  background-color: #000000;
+  border-color: #000000;
+}
+
+.btn-dark:hover {
+  background-color: #333333;
+  border-color: #333333;
+}
+
+/* Blue gradient headers */
+.bg-gradient-primary {
+  background: linear-gradient(135deg, #007bff 0%, #0056b3 100%) !important;
+}
+
+/* Card hover effects */
+.card {
+  transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+}
