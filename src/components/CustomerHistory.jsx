@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useShop } from '../contexts/ShopContext';
-import { getBillsByCustomer } from '../services/billService';
+import { getCustomerBillHistory, normalizePhoneNumber, getCustomerByPhone } from '../services/customerService';
+import { getBillsByShop } from '../services/billService';
 
 const CustomerHistory = () => {
   const { phone } = useParams();
   const { shopId } = useShop();
+  const [customerData, setCustomerData] = useState(null);
   const [bills, setBills] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -18,11 +20,89 @@ const CustomerHistory = () => {
       }
 
       try {
-        const customerBills = await getBillsByCustomer(phone, shopId);
-        setBills(customerBills);
+        setLoading(true);
+        console.log('=== CUSTOMER HISTORY DEBUG ===');
+        console.log('Original phone from URL:', phone);
+        console.log('ShopId:', shopId);
+        
+        // Try multiple phone number formats
+        const phoneVariations = [
+          phone,                           // Original
+          normalizePhoneNumber(phone),     // Normalized
+          phone.replace(/\D/g, ''),       // Digits only
+          phone.replace(/\D/g, '').replace(/^91/, ''), // Remove country code
+          '91' + phone.replace(/\D/g, '').replace(/^91/, ''), // Add country code
+        ];
+        
+        console.log('Phone variations to try:', phoneVariations);
+        
+        // Method 1: Try the customer service function
+        let customerData = null;
+        let customerBills = [];
+        
+        for (const phoneVar of phoneVariations) {
+          try {
+            console.log('Trying customer lookup with phone:', phoneVar);
+            const customer = await getCustomerByPhone(phoneVar, shopId);
+            if (customer) {
+              console.log('Found customer:', customer);
+              customerData = customer;
+              break;
+            }
+          } catch (e) {
+            console.log('Customer lookup failed for phone:', phoneVar, e.message);
+          }
+        }
+        
+        // Method 2: Get ALL bills for the shop and manually filter
+        console.log('Fetching all shop bills for manual filtering...');
+        const allBills = await getBillsByShop(shopId);
+        console.log('Total bills in shop:', allBills.length);
+        
+        // Filter bills by matching any phone variation
+        customerBills = allBills.filter(bill => {
+          const billPhone = bill.customerPhone || '';
+          const normalizedBillPhone = normalizePhoneNumber(billPhone);
+          
+          console.log('Checking bill:', bill.billNumber, 'with phone:', billPhone, 'normalized:', normalizedBillPhone);
+          
+          // Check if any phone variation matches
+          return phoneVariations.some(phoneVar => {
+            const normalizedVar = normalizePhoneNumber(phoneVar);
+            return billPhone === phoneVar || 
+                   normalizedBillPhone === normalizedVar ||
+                   billPhone === normalizedVar ||
+                   normalizedBillPhone === phoneVar;
+          });
+        });
+        
+        console.log('Filtered bills for customer:', customerBills.length);
+        console.log('Bills found:', customerBills.map(b => ({ billNumber: b.billNumber, customerPhone: b.customerPhone, totalPrice: b.totalPrice })));
+        
+        // If we found bills but no customer record, create basic customer data from bill
+        if (customerBills.length > 0 && !customerData) {
+          const firstBill = customerBills[0];
+          customerData = {
+            name: firstBill.customerName || 'Unknown Customer',
+            phoneNumber: firstBill.customerPhone,
+            email: '',
+            address: firstBill.customerAddress || ''
+          };
+          console.log('Created customer data from bill:', customerData);
+        }
+        
+        if (customerData || customerBills.length > 0) {
+          setCustomerData(customerData);
+          setBills(customerBills);
+          setError('');
+        } else {
+          console.log('No customer or bills found for any phone variation');
+          setError('No purchase history found for this customer');
+        }
+        
       } catch (error) {
         console.error('Error loading customer history:', error);
-        setError('Failed to load customer history');
+        setError('Failed to load customer history: ' + error.message);
       } finally {
         setLoading(false);
       }
@@ -80,13 +160,25 @@ const CustomerHistory = () => {
         <div className="text-center py-5">
           <i className="fas fa-history text-muted" style={{fontSize: '4rem'}}></i>
           <h4 className="mt-3 text-muted">No purchase history found</h4>
-          <p className="text-muted">No bills found for phone number: {phone}</p>
+          <p className="text-muted">
+            {customerData 
+              ? `No bills found for ${customerData.name} (${phone})`
+              : `No customer found for phone number: ${phone}`
+            }
+          </p>
+          {customerData && (
+            <div className="mt-4">
+              <p><strong>Customer:</strong> {customerData.name}</p>
+              {customerData.email && <p><strong>Email:</strong> {customerData.email}</p>}
+              {customerData.address && <p><strong>Address:</strong> {customerData.address}</p>}
+            </div>
+          )}
         </div>
       </div>
     );
   }
 
-  const customerName = bills[0].customerName;
+  const customerName = customerData?.name || bills[0]?.customerName || 'Unknown Customer';
 
   return (
     <div className="container mt-4">
@@ -107,6 +199,18 @@ const CustomerHistory = () => {
                     <i className="fas fa-phone me-1"></i>
                     {phone}
                   </p>
+                  {customerData?.email && (
+                    <p className="text-muted">
+                      <i className="fas fa-envelope me-1"></i>
+                      {customerData.email}
+                    </p>
+                  )}
+                  {customerData?.address && (
+                    <p className="text-muted">
+                      <i className="fas fa-map-marker-alt me-1"></i>
+                      {customerData.address}
+                    </p>
+                  )}
                 </div>
                 <div className="col-md-6 text-md-end">
                   <div className="row">

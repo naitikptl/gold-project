@@ -8,75 +8,75 @@ const Home = () => {
   return (
     <div className="home-page">
       {/* Hero Section */}
-      <section className="hero-section position-relative overflow-hidden" style={{marginTop: '45rem'}}>
+      <section className="hero-section position-relative overflow-hidden">
         <div className="hero-gradient"></div>
         <div className="hero-pattern"></div>
-        <div className="container-fluid px-4 position-relative">
-          <div className="row align-items-center min-vh-100">
-            <div className="col-lg-6 py-5">
+        <div className="container-fluid px-2 px-md-4 position-relative">
+          <div className="row align-items-center hero-height">
+            <div className="col-12 col-lg-6 py-4 py-lg-5">
               <div className="hero-content">
-                <div className="hero-badge mb-4">
+                <div className="hero-badge mb-3 mb-md-4">
                   <i className="fas fa-gem me-2"></i>
-                  Premium Gold Management
+                  <span className="responsive-text">Premium Gold Management</span>
                 </div>
-                <h1 className="hero-title display-2 fw-bold mb-5">
+                <h1 className="hero-title fw-bold mb-4 mb-md-5 responsive-heading">
                   Gold Shop Management 
                   <span className="text-gradient">System</span>
                 </h1>
-                <p className="hero-subtitle lead mb-5">
+                <p className="hero-subtitle lead mb-4 mb-md-5 responsive-text">
                   Streamline your gold business with our comprehensive billing system. 
                   Create digital bills, track customers, and manage your inventory efficiently.
                 </p>
-                <div className="hero-stats mb-5">
-                  <div className="row">
+                <div className="hero-stats mb-4 mb-md-5">
+                  <div className="row text-center">
                     <div className="col-4">
                       <div className="stat-item">
                         <div className="stat-number">100+</div>
-                        <div className="stat-label">Happy Shops</div>
+                        <div className="stat-label responsive-text">Happy Shops</div>
                       </div>
                     </div>
                     <div className="col-4">
                       <div className="stat-item">
                         <div className="stat-number">1000+</div>
-                        <div className="stat-label">Bills Created</div>
+                        <div className="stat-label responsive-text">Bills Created</div>
                       </div>
                     </div>
                     <div className="col-4">
                       <div className="stat-item">
                         <div className="stat-number">24/7</div>
-                        <div className="stat-label">Support</div>
+                        <div className="stat-label responsive-text">Support</div>
                       </div>
                     </div>
                   </div>
                 </div>
                 <div className="hero-buttons">
                   {!currentUser ? (
-                    <div className="d-flex gap-3 flex-wrap">
+                    <div className="d-flex flex-column flex-sm-row gap-3 justify-content-center justify-content-lg-start">
                       <Link to="/signup" className="btn btn-hero-primary btn-lg px-4 py-3">
                         <i className="fas fa-rocket me-2"></i>
-                        Get Started Free
+                        <span className="responsive-text">Get Started Free</span>
                       </Link>
                       <Link to="/login" className="btn btn-hero-secondary btn-lg px-4 py-3">
                         <i className="fas fa-sign-in-alt me-2"></i>
-                        Login
+                        <span className="responsive-text">Login</span>
                       </Link>
                     </div>
                   ) : (
-                    <div className="d-flex gap-3 flex-wrap">
+                    <div className="d-flex flex-column flex-sm-row gap-3 justify-content-center justify-content-lg-start">
                       <Link to="/dashboard" className="btn btn-hero-primary btn-lg px-4 py-3">
                         <i className="fas fa-tachometer-alt me-2"></i>
-                        Go to Dashboard
+                        <span className="responsive-text">Go to Dashboard</span>
                       </Link>
                       <Link to="/new-bill" className="btn btn-hero-secondary btn-lg px-4 py-3">
                         <i className="fas fa-plus me-2"></i>
-                        Create New Bill
+                        <span className="responsive-text">Create New Bill</span>
                       </Link>
                     </div>
                   )}
                 </div>
               </div>
             </div>
-            <div className="col-lg-6 text-center py-5">
+            <div className="col-12 col-lg-6 text-center py-4 py-lg-5 d-none d-lg-block">
               <div className="hero-visual">
                 <div className="floating-elements">
                   <div className="floating-gem floating-gem-1">
@@ -89,8 +89,8 @@ const Home = () => {
                     <i className="fas fa-receipt"></i>
                   </div>
                 </div>
-                <div className="hero-main-icon">
-                  <i className="fas fa-gem text-warning"></i>
+                <div className="hero-main-icon text-warning">
+                  <i className="fas fa-gem"></i>
                 </div>
                 <div className="hero-rings">
                   <div className="ring ring-1"></div>

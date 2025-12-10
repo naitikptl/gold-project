@@ -5,7 +5,7 @@ import { useShop } from '../contexts/ShopContext';
 
 const Header = () => {
   const { currentUser, logout } = useAuth();
-  const { shop } = useShop();
+  const { shop, userRole, permissions } = useShop();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -17,12 +17,19 @@ const Header = () => {
     }
   };
 
+  // Helper function to check if user has permission
+  const hasPermission = (permission) => {
+    if (userRole === 'owner') return true;
+    return permissions.includes(permission) || permissions.includes('all');
+  };
+
   return (
-    <nav className="navbar navbar-expand-lg navbar-dark ">
-      <div className="container-fluid px-4">
-        <Link className="navbar-brand fw-bold text-white" to="/">
+    <nav className="navbar navbar-expand-lg navbar-dark">
+      <div className="container-fluid px-2 px-md-4">
+        <Link className="navbar-brand fw-bold text-white responsive-text" to="/">
           <i className="fas fa-gem text-warning me-2"></i>
-          Gold Shop Manager
+          <span className="d-none d-sm-inline">Gold Shop Manager</span>
+          <span className="d-inline d-sm-none">GSM</span>
         </Link>
 
         <button
@@ -53,36 +60,44 @@ const Header = () => {
                     Dashboard
                   </Link>
                 </li>
-                <li className="nav-item">
-                  <Link className="nav-link" to="/new-bill">
-                    <i className="fas fa-plus me-1"></i>
-                    New Bill
-                  </Link>
-                </li>
-                <li className="nav-item">
-                  <Link className="nav-link" to="/my-bills">
-                    <i className="fas fa-file-invoice me-1"></i>
-                    My Bills
-                  </Link>
-                </li>
-                <li className="nav-item">
-                  <Link className="nav-link" to="/customers">
-                    <i className="fas fa-users me-1"></i>
-                    Customers
-                  </Link>
-                </li>
-                <li className="nav-item">
-                  <Link className="nav-link" to="/scan-qr">
-                    <i className="fas fa-qrcode me-1"></i>
-                    Scan QR
-                  </Link>
-                </li>
+                {hasPermission('create_bills') && (
+                  <li className="nav-item">
+                    <Link className="nav-link" to="/new-bill">
+                      <i className="fas fa-plus me-1"></i>
+                      New Bill
+                    </Link>
+                  </li>
+                )}
+                {hasPermission('view_bills') && (
+                  <li className="nav-item">
+                    <Link className="nav-link" to="/my-bills">
+                      <i className="fas fa-file-invoice me-1"></i>
+                      My Bills
+                    </Link>
+                  </li>
+                )}
+                {hasPermission('view_customers') && (
+                  <li className="nav-item">
+                    <Link className="nav-link" to="/customers">
+                      <i className="fas fa-users me-1"></i>
+                      Customers
+                    </Link>
+                  </li>
+                )}
+                {hasPermission('scan_qr') && (
+                  <li className="nav-item">
+                    <Link className="nav-link" to="/scan-qr">
+                      <i className="fas fa-qrcode me-1"></i>
+                      Scan QR
+                    </Link>
+                  </li>
+                )}
               </ul>
 
-              <ul className="navbar-nav">
+              <ul className="navbar-nav ms-auto">
                 <li className="nav-item dropdown">
                   <a
-                    className="nav-link dropdown-toggle"
+                    className="nav-link dropdown-toggle d-flex align-items-center"
                     href="#"
                     id="navbarDropdown"
                     role="button"
@@ -90,16 +105,37 @@ const Header = () => {
                     aria-expanded="false"
                   >
                     <i className="fas fa-user me-1"></i>
-                    {currentUser.email}
+                    <span className="responsive-text d-none d-md-inline">{currentUser.email}</span>
+                    <span className="responsive-text d-inline d-md-none">Account</span>
+                    {userRole && (
+                      <span className={`badge ms-2 ${userRole === 'owner' ? 'bg-warning' : 'bg-info'}`} style={{fontSize: '0.7rem'}}>
+                        {userRole}
+                      </span>
+                    )}
                   </a>
                   <ul className="dropdown-menu dropdown-menu-end">
-                    <li>
-                      <Link className="dropdown-item" to="/shop-details">
-                        <i className="fas fa-store me-2"></i>
-                        Shop Details
-                      </Link>
-                    </li>
-                    <li><hr className="dropdown-divider" /></li>
+                    {userRole === 'owner' && (
+                      <>
+                        <li>
+                          <Link className="dropdown-item" to="/shop-details">
+                            <i className="fas fa-store me-2"></i>
+                            Shop Details
+                          </Link>
+                        </li>
+                        <li><hr className="dropdown-divider" /></li>
+                      </>
+                    )}
+                    {userRole === 'employee' && shop && (
+                      <>
+                        <li>
+                          <span className="dropdown-item-text">
+                            <i className="fas fa-building me-2"></i>
+                            <strong>Shop:</strong> {shop.name}
+                          </span>
+                        </li>
+                        <li><hr className="dropdown-divider" /></li>
+                      </>
+                    )}
                     <li>
                       <button
                         className="dropdown-item text-danger"

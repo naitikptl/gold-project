@@ -1,23 +1,33 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
+import { AdminProvider } from './contexts/AdminContext';
 import { ShopProvider } from './contexts/ShopContext';
 import Header from './components/Header';
 import Home from './components/Home';
 import Dashboard from './components/Dashboard';
 import ShopSelection from './components/ShopSelection';
-import JoinShop from './components/JoinShop';
 import ShopDetails from './components/ShopDetails';
-import Login from './components/Login';
-import SignUp from './components/SignUp';
 import NewBill from './components/NewBill';
 import MyBills from './components/MyBills';
 import Receipt from './components/Receipt';
 import ShopSetup from './components/ShopSetup';
 import Customers from './components/Customers';
 import CustomerHistory from './components/CustomerHistory';
+import DatabaseDebug from './components/DatabaseDebug';
 import ScanQR from './components/ScanQR';
-import PrivateRoute from './components/PrivateRoute';
+import AdminDashboard from './components/AdminDashboard';
+import CreateEmployeeToken from './components/CreateEmployeeToken';
+import { 
+  Login, 
+  SignUpNew, 
+  JoinShop, 
+  AdminLogin, 
+  AdminRegister,
+  EmployeeLogin,
+  PrivateRoute, 
+  PrivateAdminRoute 
+} from './components/Login';
 import ErrorBoundary from './components/ErrorBoundary';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './App.css';
@@ -27,7 +37,8 @@ function App() {
     <ErrorBoundary>
       <Router>
         <AuthProvider>
-          <ShopProvider>
+          <AdminProvider>
+            <ShopProvider>
             <div className="App">
               <Header />
               <div className="main-content">
@@ -39,7 +50,8 @@ function App() {
                 </PrivateRoute>
               } />
               <Route path="/login" element={<Login />} />
-              <Route path="/signup" element={<SignUp />} />
+              <Route path="/signup" element={<SignUpNew />} />
+              <Route path="/employee-login" element={<EmployeeLogin />} />
               <Route path="/shop-setup" element={
                 <PrivateRoute>
                   <ShopSetup />
@@ -90,10 +102,30 @@ function App() {
                   <ScanQR />
                 </PrivateRoute>
               } />
+              <Route path="/debug" element={
+                <PrivateRoute>
+                  <DatabaseDebug />
+                </PrivateRoute>
+              } />
+              
+              {/* Admin Routes */}
+              <Route path="/admin/login" element={<AdminLogin />} />
+              <Route path="/admin/register" element={<AdminRegister />} />
+              <Route path="/admin/dashboard" element={
+                <PrivateAdminRoute>
+                  <AdminDashboard />
+                </PrivateAdminRoute>
+              } />
+              <Route path="/admin/create-employee" element={
+                <PrivateAdminRoute>
+                  <CreateEmployeeToken />
+                </PrivateAdminRoute>
+              } />
             </Routes>
             </div>
             </div>
         </ShopProvider>
+        </AdminProvider>
       </AuthProvider>
     </Router>
     </ErrorBoundary>

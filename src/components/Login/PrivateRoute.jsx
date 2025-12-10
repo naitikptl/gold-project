@@ -1,7 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
-import { useShop } from '../contexts/ShopContext';
+import { useAuth } from '../../contexts/AuthContext';
+import { useShop } from '../../contexts/ShopContext';
 
 const PrivateRoute = ({ children }) => {
   const { currentUser, loading: authLoading } = useAuth();
@@ -37,6 +37,16 @@ const PrivateRoute = ({ children }) => {
                       location.pathname.startsWith('/customer-history/');
   
   if (!shop && requiresShop) {
+    // Check if user came from employee login flow
+    const fromEmployeeLogin = location.state?.from === '/employee-login' || 
+                             sessionStorage.getItem('employeeFlow') === 'true';
+    
+    if (fromEmployeeLogin) {
+      // Remove the session flag and redirect to join-shop
+      sessionStorage.removeItem('employeeFlow');
+      return <Navigate to="/join-shop" />;
+    }
+    
     return <Navigate to="/shop-selection" />;
   }
 

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useShop } from '../contexts/ShopContext';
 import { createBill, generateBillNumber } from '../services/billService';
-import { getCustomerByPhone, createCustomer } from '../services/customerService';
+import { getCustomerByPhone, createOrUpdateCustomer, updateCustomerStats, normalizePhoneNumber } from '../services/customerService';
 
 const NewBill = () => {
   const [customerInfo, setCustomerInfo] = useState({
@@ -60,7 +60,8 @@ const NewBill = () => {
 
     try {
       setSearchingCustomer(true);
-      const customer = await getCustomerByPhone(phone, shopId);
+      const normalizedPhone = normalizePhoneNumber(phone); // Normalize before search
+      const customer = await getCustomerByPhone(normalizedPhone, shopId);
       
       if (customer) {
         setCustomerInfo({
@@ -230,8 +231,8 @@ const NewBill = () => {
       // Create customer if not found
       let customerId = null;
       if (!customerFound) {
-        const newCustomer = await createCustomer(
-          customerInfo.phone,
+        const newCustomer = await createOrUpdateCustomer(
+          normalizePhoneNumber(customerInfo.phone), // Normalize phone number
           customerInfo.name,
           customerInfo.email || '',
           customerInfo.address || '',
@@ -266,7 +267,7 @@ const NewBill = () => {
         userId: currentUser.uid, // Add userId for user-based queries
         customerId,
         customerName: customerInfo.name,
-        customerPhone: customerInfo.phone,
+        customerPhone: normalizePhoneNumber(customerInfo.phone), // Normalize phone number
         customerAddress: customerInfo.address,
         goldItems: normalizedGoldItems,
         totalWeight,
@@ -281,6 +282,29 @@ const NewBill = () => {
       console.log('Creating bill with data:', billData);
       const newBill = await createBill(billData);
       console.log('Bill created successfully:', newBill);
+      
+      // Update customer statistics after bill creation
+      if (customerId) {
+        try {
+          await updateCustomerStats(customerId, parseFloat(totalPrice));
+          console.log('Customer stats updated successfully');
+        } catch (statsError) {
+          console.error('Error updating customer stats:', statsError);
+          // Don't fail the entire process if stats update fails
+        }
+      } else {
+        // Find existing customer and update stats
+        try {
+          const existingCustomer = await getCustomerByPhone(normalizePhoneNumber(customerInfo.phone), shopId);
+          if (existingCustomer) {
+            await updateCustomerStats(existingCustomer.id, parseFloat(totalPrice));
+            console.log('Existing customer stats updated successfully');
+          }
+        } catch (statsError) {
+          console.error('Error updating existing customer stats:', statsError);
+          // Don't fail the entire process if stats update fails
+        }
+      }
       
       // Navigate to receipt
       navigate(`/receipt/${newBill.id}`);
@@ -309,13 +333,13 @@ const NewBill = () => {
   }
 
   return (
-    <div className="container" style={{marginTop: '4rem', maxWidth: '900px'}}>
+    <div className="container py-4 container-narrow">
       <div className="row justify-content-center">
         <div className="col-12">
           {/* Bill Header */}
           <div className="card border-0 shadow-sm mb-4">
             <div className="card-body text-center py-4">
-              <h2 className="fw-bold mb-2" style={{color: '#2c3e50', letterSpacing: '1px'}}>
+              <h2 className="fw-bold mb-2 bill-title">
                 GOLD SHOP INVOICE
               </h2>
               <div className="row">
@@ -343,7 +367,7 @@ const NewBill = () => {
               <form onSubmit={handleSubmit}>
                 {/* Bill To Section */}
                 <div className="mb-4">
-                  <h5 className="border-bottom pb-2 mb-3" style={{color: '#2c3e50', borderColor: '#dee2e6'}}>
+                  <h5 className="border-bottom pb-2 mb-3 section-heading">
                     BILL TO
                   </h5>
                   <div className="row">
@@ -351,13 +375,7 @@ const NewBill = () => {
                       <label className="form-label fw-semibold">Customer Name *</label>
                       <input
                         type="text"
-                        className="form-control"
-                        name="name"
-                        value={customerInfo.name}
-                        onChange={handleCustomerInfoChange}
-                        placeholder="Enter customer name"
-                        required
-                        style={{border: '1px solid #dee2e6', borderRadius: '4px'}}
+                        className="form-control input-bordered"
                       />
                     </div>
                     <div className="col-md-4 mb-3">
@@ -371,7 +389,7 @@ const NewBill = () => {
                           onChange={handleCustomerInfoChange}
                           placeholder="+91 XXXXXXXXXX"
                           required
-                          style={{border: '1px solid #dee2e6'}}
+                          className="input-bordered"
                         />
                         {searchingCustomer && (
                           <span className="input-group-text bg-light">
@@ -395,12 +413,11 @@ const NewBill = () => {
                       <label className="form-label fw-semibold">Address</label>
                       <input
                         type="text"
-                        className="form-control"
+                        className="form-control input-bordered"
                         name="address"
                         value={customerInfo.address}
                         onChange={handleCustomerInfoChange}
                         placeholder="Enter address"
-                        style={{border: '1px solid #dee2e6', borderRadius: '4px'}}
                       />
                     </div>
                   </div>
@@ -409,7 +426,7 @@ const NewBill = () => {
                 {/* Items Table */}
                 <div className="mb-4">
                   <div className="d-flex justify-content-between align-items-center mb-3">
-                    <h5 className="border-bottom pb-2 mb-0" style={{color: '#2c3e50', borderColor: '#dee2e6'}}>
+                    <h5 className="border-bottom pb-2 mb-0 section-heading">
                       ITEMS
                     </h5>
                     <button
@@ -449,10 +466,7 @@ const NewBill = () => {
                               />
                               <div className="dropdown mt-1">
                                 <button
-                                  className="btn btn-link btn-sm p-0 text-decoration-none dropdown-toggle"
-                                  type="button"
-                                  data-bs-toggle="dropdown"
-                                  style={{fontSize: '0.75rem'}}
+                                  className="btn btn-link btn-sm p-0 text-decoration-none dropdown-toggle small-text"
                                 >
                                   Quick Templates
                                 </button>
@@ -529,10 +543,7 @@ const NewBill = () => {
                             <td>
                               <input
                                 type="text"
-                                className="form-control border-0 text-center fw-bold"
-                                value={item.total.toFixed(2)}
-                                readOnly
-                                style={{backgroundColor: '#f8f9fa'}}
+                                className="form-control border-0 text-center fw-bold bg-light-gray"
                               />
                             </td>
                             <td className="text-center">
@@ -556,7 +567,7 @@ const NewBill = () => {
                 {/* GST & Totals Section */}
                 <div className="row">
                   <div className="col-md-6">
-                    <h5 className="border-bottom pb-2 mb-3" style={{color: '#2c3e50', borderColor: '#dee2e6'}}>
+                    <h5 className="border-bottom pb-2 mb-3 section-heading">
                       TAX DETAILS
                     </h5>
                     <div className="form-check mb-3">
@@ -604,7 +615,7 @@ const NewBill = () => {
                   </div>
 
                   <div className="col-md-6">
-                    <h5 className="border-bottom pb-2 mb-3" style={{color: '#2c3e50', borderColor: '#dee2e6'}}>
+                    <h5 className="border-bottom pb-2 mb-3 section-heading">
                       BILL SUMMARY
                     </h5>
                     <table className="table table-sm">

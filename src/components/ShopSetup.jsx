@@ -55,7 +55,7 @@ const ShopSetup = () => {
   };
 
   return (
-    <div className="container mt-4">
+    <div className="container py-4">
       <div className="row justify-content-center">
         <div className="col-lg-6">
           <div className="card shadow">

@@ -1,13 +1,21 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useShop } from '../contexts/ShopContext';
 
 const ShopSelection = () => {
   const { currentUser } = useAuth();
-  const { shop } = useShop();
+  const { shop, shopId, userRole } = useShop();
   const navigate = useNavigate();
   const [selectedOption, setSelectedOption] = useState('');
+
+  // If user already has a shop, redirect to dashboard
+  useEffect(() => {
+    if (shop && shopId) {
+      console.log('User already has shop, redirecting to dashboard');
+      navigate('/dashboard');
+    }
+  }, [shop, shopId, navigate]);
 
   const handleOptionSelect = (option) => {
     setSelectedOption(option);
@@ -18,10 +26,59 @@ const ShopSelection = () => {
     }
   };
 
-  // If user already has a shop, redirect to dashboard
-  if (shop) {
-    navigate('/dashboard');
-    return null;
+  // Loading state while checking shop connection
+  if (!currentUser) {
+    return (
+      <div className="container mt-5">
+        <div className="text-center">
+          <div className="spinner-border text-primary" role="status">
+            <span className="visually-hidden">Loading...</span>
+          </div>
+          <p className="mt-2">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // If user already has a shop, show redirect message instead of selection
+  if (shop && shopId) {
+    return (
+      <div className="container mt-5">
+        <div className="row justify-content-center">
+          <div className="col-lg-6">
+            <div className="card shadow-lg border-success">
+              <div className="card-header bg-success text-white text-center">
+                <h4 className="mb-0">
+                  <i className="fas fa-check-circle me-2"></i>
+                  Shop Connected
+                </h4>
+              </div>
+              <div className="card-body text-center p-5">
+                <div className="text-success mb-4">
+                  <i className="fas fa-building fa-4x"></i>
+                </div>
+                <h5 className="text-success mb-3">Already Connected to Shop</h5>
+                <p className="text-muted mb-4">
+                  You're already connected to <strong>{shop.name}</strong> as a{userRole === 'owner' ? ' shop owner' : 'n employee'}. 
+                  Click below to access your dashboard.
+                </p>
+                
+                <div className="d-grid gap-2">
+                  <Link to="/dashboard" className="btn btn-success btn-lg">
+                    <i className="fas fa-tachometer-alt me-2"></i>
+                    Go to Dashboard
+                  </Link>
+                  <Link to="/" className="btn btn-outline-secondary">
+                    <i className="fas fa-home me-2"></i>
+                    Back to Home
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

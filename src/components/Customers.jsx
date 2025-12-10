@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useShop } from '../contexts/ShopContext';
 import { getAllCustomers } from '../services/customerService';
 import { getBillsByShop } from '../services/billService';
+import { recalculateCustomerStats } from '../services/customerStatsService';
 
 const Customers = () => {
   const { currentUser } = useAuth();
@@ -12,11 +13,27 @@ const Customers = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [customerStats, setCustomerStats] = useState({});
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    const fetchCustomers = async () => {
-      try {
-        setLoading(true);
+  const handleRefreshStats = async () => {
+    if (!shopId) return;
+    
+    try {
+      setRefreshing(true);
+      await recalculateCustomerStats(shopId);
+      // Refresh the customer data after updating stats
+      await fetchCustomers();
+    } catch (error) {
+      console.error('Error refreshing customer stats:', error);
+      alert('Failed to refresh customer statistics. Please try again.');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const fetchCustomers = async () => {
+    try {
+      setLoading(true);
         
         if (!shopId) {
           setCustomers([]);
@@ -36,26 +53,34 @@ const Customers = () => {
         customersData.forEach(customer => {
           const phoneKey = customer.phone || customer.phoneNumber;
           
-          const customerBills = bills.filter(bill => 
-            bill.customerPhone === customer.phone || 
-            bill.customerPhone === customer.phoneNumber ||
-            bill.customerPhone === phoneKey
-          );
+          const customerBills = bills.filter(bill => {
+            // Normalize phone numbers for comparison
+            const normalizePhone = (phone) => {
+              if (!phone) return '';
+              return String(phone).replace(/\D/g, '').replace(/^91/, '');
+            };
+            
+            const billPhone = normalizePhone(bill.customerPhone);
+            const customerPhone = normalizePhone(phoneKey);
+            
+            return billPhone === customerPhone;
+          });
           
           const totalSpent = customerBills.reduce((sum, bill) => {
             return sum + (bill.totalPrice || 0);
           }, 0);
 
+          // Use calculated stats or fall back to stored customer stats
           stats[phoneKey] = {
-            totalBills: customerBills.length,
-            totalSpent,
+            totalBills: customerBills.length || customer.totalBills || 0,
+            totalSpent: totalSpent || customer.totalSpent || 0,
             lastPurchase: customerBills.length > 0 
               ? customerBills.sort((a, b) => {
                   const aTime = a.createdAt?.toDate?.() || new Date(a.date || 0);
                   const bTime = b.createdAt?.toDate?.() || new Date(b.date || 0);
                   return bTime - aTime;
                 })[0].createdAt || customerBills[0].date
-              : null
+              : customer.lastVisit || null
           };
         });
         
@@ -71,6 +96,7 @@ const Customers = () => {
       }
     };
 
+  useEffect(() => {
     if (currentUser && !shopLoading) {
       if (shopId) {
         fetchCustomers();
@@ -144,6 +170,24 @@ const Customers = () => {
           <p className="text-muted">Manage your customer database</p>
         </div>
         <div className="col-md-6 text-end">
+          <button 
+            onClick={handleRefreshStats}
+            disabled={refreshing}
+            className="btn btn-outline-secondary me-2"
+            title="Refresh customer statistics from bills"
+          >
+            {refreshing ? (
+              <>
+                <span className="spinner-border spinner-border-sm me-1" role="status"></span>
+                Updating...
+              </>
+            ) : (
+              <>
+                <i className="fas fa-sync-alt me-1"></i>
+                Refresh Stats
+              </>
+            )}
+          </button>
           <Link to="/new-bill" className="btn btn-primary">
             <i className="fas fa-plus me-1"></i>
             Add New Customer

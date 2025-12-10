@@ -58,7 +58,7 @@ const MyBills = () => {
 
   if (error) {
     return (
-      <div className="container mt-4">
+      <div className="container py-4">
         <div className="alert alert-danger">
           <h4>Error</h4>
           <p>{error}</p>
