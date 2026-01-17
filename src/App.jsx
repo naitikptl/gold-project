@@ -3,32 +3,27 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { AdminProvider } from './contexts/AdminContext';
 import { ShopProvider } from './contexts/ShopContext';
-import Header from './components/Header';
-import Home from './components/Home';
-import Dashboard from './components/Dashboard';
-import ShopSelection from './components/ShopSelection';
-import ShopDetails from './components/ShopDetails';
-import NewBill from './components/NewBill';
-import MyBills from './components/MyBills';
-import Receipt from './components/Receipt';
-import ShopSetup from './components/ShopSetup';
-import Customers from './components/Customers';
-import CustomerHistory from './components/CustomerHistory';
-import DatabaseDebug from './components/DatabaseDebug';
-import ScanQR from './components/ScanQR';
-import AdminDashboard from './components/AdminDashboard';
-import CreateEmployeeToken from './components/CreateEmployeeToken';
+// Component imports organized by category
+import { Header, Home, Dashboard } from './components/Common';
+import { ErrorBoundary, DatabaseDebug, ScanQR, OwnerRedirect } from './components/Utils';
+import { ShopSelection, ShopDetails, ShopSetup } from './components/Shop';
+import { NewBill, MyBills, Receipt } from './components/Bills';
+import { Customers, CustomerHistory } from './components/Customer';
+import { 
+  AdminDashboard, 
+  CreateEmployeeToken, 
+  AdminLogin, 
+  AdminRegister, 
+  PrivateAdminRoute 
+} from './components/Admin';
 import { 
   Login, 
   SignUpNew, 
   JoinShop, 
-  AdminLogin, 
-  AdminRegister,
   EmployeeLogin,
-  PrivateRoute, 
-  PrivateAdminRoute 
-} from './components/Login';
-import ErrorBoundary from './components/ErrorBoundary';
+  PrivateRoute
+} from './components/Auth';
+import EmployeeRegister from './components/Auth/EmployeeRegister';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './App.css';
 
@@ -43,68 +38,95 @@ function App() {
               <Header />
               <div className="main-content">
                 <Routes>
-                  <Route path="/" element={<Home />} />
+                  <Route path="/" element={
+                    <OwnerRedirect>
+                      <Home />
+                    </OwnerRedirect>
+                  } />
                 <Route path="/dashboard" element={
                 <PrivateRoute>
-                  <Dashboard />
+                  <OwnerRedirect>
+                    <Dashboard />
+                  </OwnerRedirect>
                 </PrivateRoute>
               } />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<SignUpNew />} />
               <Route path="/employee-login" element={<EmployeeLogin />} />
+              <Route path="/employee-register" element={<EmployeeRegister />} />
               <Route path="/shop-setup" element={
                 <PrivateRoute>
-                  <ShopSetup />
+                  <OwnerRedirect>
+                    <ShopSetup />
+                  </OwnerRedirect>
                 </PrivateRoute>
               } />
               <Route path="/shop-selection" element={
                 <PrivateRoute>
-                  <ShopSelection />
+                  <OwnerRedirect>
+                    <ShopSelection />
+                  </OwnerRedirect>
                 </PrivateRoute>
               } />
               <Route path="/join-shop" element={
                 <PrivateRoute>
-                  <JoinShop />
+                  <OwnerRedirect>
+                    <JoinShop />
+                  </OwnerRedirect>
                 </PrivateRoute>
               } />
               <Route path="/shop-details" element={
                 <PrivateRoute>
-                  <ShopDetails />
+                  <OwnerRedirect>
+                    <ShopDetails />
+                  </OwnerRedirect>
                 </PrivateRoute>
               } />
               <Route path="/new-bill" element={
                 <PrivateRoute>
-                  <NewBill />
+                  <OwnerRedirect>
+                    <NewBill />
+                  </OwnerRedirect>
                 </PrivateRoute>
               } />
               <Route path="/my-bills" element={
                 <PrivateRoute>
-                  <MyBills />
+                  <OwnerRedirect>
+                    <MyBills />
+                  </OwnerRedirect>
                 </PrivateRoute>
               } />
               <Route path="/customers" element={
                 <PrivateRoute>
-                  <Customers />
+                  <OwnerRedirect>
+                    <Customers />
+                  </OwnerRedirect>
                 </PrivateRoute>
               } />
               <Route path="/receipt/:billId" element={
                 <PrivateRoute>
-                  <Receipt />
+                  <OwnerRedirect>
+                    <Receipt />
+                  </OwnerRedirect>
                 </PrivateRoute>
               } />
               <Route path="/customer-history/:phone" element={
-                <PrivateRoute>
+                <PrivateAdminRoute>
                   <CustomerHistory />
-                </PrivateRoute>
+                </PrivateAdminRoute>
               } />
               <Route path="/scan-qr" element={
                 <PrivateRoute>
-                  <ScanQR />
+                  <OwnerRedirect>
+                    <ScanQR />
+                  </OwnerRedirect>
                 </PrivateRoute>
               } />
               <Route path="/debug" element={
                 <PrivateRoute>
-                  <DatabaseDebug />
+                  <OwnerRedirect>
+                    <DatabaseDebug />
+                  </OwnerRedirect>
                 </PrivateRoute>
               } />
               

@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useShop } from '../contexts/ShopContext';
 import { getBillsByShop } from '../services/billService';
 import { getAllCustomers } from '../services/customerService';
-import AdminGoldRates from './AdminGoldRates';
+import AdminGoldRates from './Admin/AdminGoldRates';
 
 const Dashboard = () => {
   const { currentUser } = useAuth();

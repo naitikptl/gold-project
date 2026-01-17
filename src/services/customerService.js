@@ -1,15 +1,4 @@
-import { 
-  collection, 
-  addDoc, 
-  getDocs, 
-  doc, 
-  getDoc, 
-  query, 
-  where, 
-  updateDoc,
-  Timestamp 
-} from 'firebase/firestore';
-import { db } from '../config/firebase';
+import apiRequest from './apiConfig';
 
 // Utility function to normalize phone numbers for Indian mobile numbers
 export const normalizePhoneNumber = (phoneNumber) => {
@@ -70,80 +59,85 @@ export const createOrUpdateCustomer = async (
     // Normalize phone number to remove leading zeros
     const normalizedPhone = normalizePhoneNumber(phoneNumber);
     
-    // Check if customer already exists for this shop
-    const existingCustomer = await getCustomerByPhone(normalizedPhone, shopId);
-    
-    if (existingCustomer) {
-      // Update existing customer
-      const customerRef = doc(db, 'customers', existingCustomer.id);
+    // Try to get existing customer first
+    try {
+      const existingCustomer = await getCustomerByPhone(normalizedPhone, shopId);
       
-      const updatedData = {
-        name,
-        email: email || existingCustomer.email,
-        address: address || existingCustomer.address,
-        updatedAt: Timestamp.now(),
-        lastVisit: Timestamp.now()
-      };
-      
-      await updateDoc(customerRef, updatedData);
-      
-      return {
-        ...existingCustomer,
-        ...updatedData
-      };
-    } else {
-      // Create new customer
-      const customerData = {
-        phoneNumber: normalizedPhone,
-        name,
-        email,
-        address,
-        shopId,
-        createdBy,
-        createdAt: Timestamp.now(),
-        updatedAt: Timestamp.now(),
-        totalBills: 0,
-        totalSpent: 0,
-        lastVisit: Timestamp.now()
-      };
-      
-      const docRef = await addDoc(collection(db, 'customers'), customerData);
-      
-      return {
-        id: docRef.id,
-        ...customerData
-      };
+      if (existingCustomer && existingCustomer.id) {
+        // Customer exists, just return it (don't update)
+        console.log('Customer already exists, returning existing customer:', existingCustomer);
+        return existingCustomer;
+      }
+    } catch (error) {
+      // Customer doesn't exist, continue to create
+      console.log('Customer not found, will create new one');
     }
+    
+    // Create new customer
+    const customerData = {
+      phoneNumber: normalizedPhone,
+      fullName: name,
+      email,
+      address,
+      shopId
+    };
+    
+    const result = await apiRequest('/api/customers?endpoint=create', {
+      method: 'POST',
+      body: JSON.stringify(customerData)
+    });
+    
+    return result;
   } catch (error) {
+    // If error is "already exists", try to fetch and return the existing customer
+    if (error.message && error.message.includes('already exists')) {
+      console.log('Customer creation failed due to duplicate, fetching existing customer');
+      try {
+        const normalizedPhone = normalizePhoneNumber(phoneNumber);
+        const existingCustomer = await getCustomerByPhone(normalizedPhone, shopId);
+        if (existingCustomer && existingCustomer.id) {
+          return existingCustomer;
+        }
+      } catch (fetchError) {
+        console.error('Error fetching existing customer:', fetchError);
+      }
+    }
     console.error('Error creating/updating customer:', error);
-    throw new Error(`Failed to create/update customer: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    throw error;
   }
 };
 
 // Get customer by phone number
 export const getCustomerByPhone = async (phoneNumber, shopId) => {
   try {
-    // Normalize phone number
     const normalizedPhone = normalizePhoneNumber(phoneNumber);
-    
-    const q = query(
-      collection(db, 'customers'),
-      where('shopId', '==', shopId),
-      where('phoneNumber', '==', normalizedPhone)
-    );
-    
-    const querySnapshot = await getDocs(q);
-    
-    if (querySnapshot.empty) {
-      return null;
-    }
-    
-    const customerDoc = querySnapshot.docs[0];
-    const customer = { id: customerDoc.id, ...customerDoc.data() };
-    
-    return customer;
+    const result = await apiRequest(`/api/customers?endpoint=by-phone&shopId=${shopId}&phoneNumber=${normalizedPhone}`);
+    return result;
   } catch (error) {
     console.error('Error getting customer by phone:', error);
+    return null;
+  }
+};
+
+// Search customers
+export const searchCustomers = async (shopId, query) => {
+  try {
+    const result = await apiRequest(`/api/customers?endpoint=search&shopId=${shopId}&query=${encodeURIComponent(query)}`);
+    return result;
+  } catch (error) {
+    console.error('Error searching customers:', error);
+    return [];
+  }
+};
+
+// Get customer history
+export const getCustomerHistory = async (phoneNumber, shopId) => {
+  try {
+    const normalizedPhone = normalizePhoneNumber(phoneNumber);
+    const result = await apiRequest(`/api/customers?endpoint=history&shopId=${shopId}&phoneNumber=${normalizedPhone}`);
+    return result;
+  } catch (error) {
+    console.error('Error getting customer history:', error);
     throw error;
   }
 };
@@ -151,179 +145,73 @@ export const getCustomerByPhone = async (phoneNumber, shopId) => {
 // Get customer's complete bill history
 export const getCustomerBillHistory = async (phoneNumber, shopId) => {
   try {
-    // Normalize phone number to remove leading zeros
-    const normalizedPhone = normalizePhoneNumber(phoneNumber);
-    
-    // Get customer info
-    const customer = await getCustomerByPhone(normalizedPhone, shopId);
-    if (!customer) {
-      return null;
-    }
-    
-    // Get all bills for this customer
-    const billsQuery = query(
-      collection(db, 'bills'),
-      where('shopId', '==', shopId),
-      where('customerPhone', '==', normalizedPhone)
-    );
-    
-    const billsSnapshot = await getDocs(billsQuery);
-    const bills = billsSnapshot.docs.map(doc => {
-      const data = doc.data();
-      return {
-        id: doc.id,
-        billNumber: data.billNumber,
-        date: data.date,
-        totalPrice: data.totalPrice,
-        totalWeight: data.totalWeight,
-        goldItems: data.goldItems.map((item) => ({
-          name: item.name,
-          weight: item.weight,
-          purity: item.purity
-        }))
-      };
-    }).sort((a, b) => b.date.seconds - a.date.seconds); // Sort by date descending
-    
-    
-    return {
-      customer,
-      bills
-    };
+    return await getCustomerHistory(phoneNumber, shopId);
   } catch (error) {
     console.error('Error getting customer bill history:', error);
     throw error;
   }
 };
 
-// Update customer statistics after bill creation
+// Get all customers for a shop
+export const getAllCustomersForShop = async (shopId, limit = 50, offset = 0) => {
+  try {
+    const result = await apiRequest(`/api/customers?endpoint=shop&shopId=${shopId}&limit=${limit}&offset=${offset}`);
+    return result.customers || [];
+  } catch (error) {
+    console.error('Error getting all customers for shop:', error);
+    return [];
+  }
+};
+
+// Get all customers (alias for getAllCustomersForShop)
+export const getAllCustomers = async (shopId) => {
+  try {
+    return await getAllCustomersForShop(shopId);
+  } catch (error) {
+    console.error('Error getting all customers:', error);
+    return [];
+  }
+};
+
+// Update customer statistics after bill creation (handled by backend automatically)
 export const updateCustomerStats = async (customerId, billAmount) => {
   try {
-    
-    const customerRef = doc(db, 'customers', customerId);
-    const customerDoc = await getDoc(customerRef);
-    
-    if (!customerDoc.exists()) {
-      throw new Error('Customer not found');
-    }
-    
-    const currentData = customerDoc.data();
-    
-    await updateDoc(customerRef, {
-      totalBills: currentData.totalBills + 1,
-      totalSpent: currentData.totalSpent + billAmount,
-      lastVisit: Timestamp.now(),
-      updatedAt: Timestamp.now()
-    });
-    
+    // This is now handled automatically by the backend when creating bills
+    console.log('Customer stats updated automatically by backend');
+    return true;
   } catch (error) {
     console.error('Error updating customer stats:', error);
     throw error;
   }
 };
 
-// Get all customers for a shop (debug function)
-export const getAllCustomersForShop = async (shopId) => {
-  try {
-    
-    const q = query(
-      collection(db, 'customers'),
-      where('shopId', '==', shopId)
-    );
-    
-    const querySnapshot = await getDocs(q);
-    const customers = [];
-    
-    querySnapshot.forEach((doc) => {
-      customers.push({ id: doc.id, ...doc.data() });
-    });
-    
-    // Sort by lastVisit in memory
-    customers.sort((a, b) => {
-      const aTime = a.lastVisit?.toDate?.() || new Date(0);
-      const bTime = b.lastVisit?.toDate?.() || new Date(0);
-      return bTime - aTime; // Descending order
-    });
-    
-    customers.forEach((customer, index) => {
-    });
-    
-    return customers;
-  } catch (error) {
-    console.error('Error getting all customers for shop:', error);
-    throw error;
-  }
-};
-
-// Get all customers for a shop
-export const getAllCustomers = async (shopId) => {
-  try {
-    
-    const q = query(
-      collection(db, 'customers'),
-      where('shopId', '==', shopId)
-    );
-    
-    const querySnapshot = await getDocs(q);
-    const customers = [];
-    
-    querySnapshot.forEach((doc) => {
-      customers.push({ id: doc.id, ...doc.data() });
-    });
-    
-    // Sort by lastVisit in memory
-    customers.sort((a, b) => {
-      const aTime = a.lastVisit?.toDate?.() || new Date(0);
-      const bTime = b.lastVisit?.toDate?.() || new Date(0);
-      return bTime - aTime; // Descending order
-    });
-    
-    return customers;
-  } catch (error) {
-    console.error('Error getting all customers:', error);
-    return []; // Return empty array instead of throwing
-  }
-};
-
-// Legacy functions for compatibility
+// Create customer (alias)
 export const createCustomer = createOrUpdateCustomer;
 
+// Update customer
 export const updateCustomer = async (customerId, updates) => {
   try {
-    const customerRef = doc(db, 'customers', customerId);
-    await updateDoc(customerRef, {
-      ...updates,
-      updatedAt: Timestamp.now()
+    const result = await apiRequest('/api/customers?endpoint=update', {
+      method: 'PUT',
+      body: JSON.stringify({ id: customerId, ...updates })
     });
+    return result;
   } catch (error) {
     console.error('Error updating customer:', error);
     throw error;
   }
 };
 
+// Get customers by user (returns all customers from user's shops)
 export const getCustomersByUser = async (userId) => {
   try {
-    const q = query(
-      collection(db, 'customers'),
-      where('userId', '==', userId)
-    );
-    
-    const querySnapshot = await getDocs(q);
-    const customers = querySnapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    }));
-    
-    // Sort by createdAt in memory
-    customers.sort((a, b) => {
-      const aTime = a.createdAt?.toDate?.() || new Date(0);
-      const bTime = b.createdAt?.toDate?.() || new Date(0);
-      return bTime - aTime; // Descending order
-    });
-    
-    return customers;
+    // This would require getting user's shops first, then customers
+    // For now, return empty array as this isn't implemented in backend
+    console.log('getCustomersByUser not implemented yet');
+    return [];
   } catch (error) {
     console.error('Error getting customers by user:', error);
-    throw error;
+    return [];
   }
 };
 
@@ -333,6 +221,8 @@ export const customerService = {
   createOrUpdateCustomer,
   getCustomerByPhone,
   getCustomerBillHistory,
+  getCustomerHistory,
+  searchCustomers,
   updateCustomerStats,
   getAllCustomersForShop,
   getAllCustomers,

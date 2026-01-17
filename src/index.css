@@ -32,6 +32,9 @@
   --box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
   --box-shadow-lg: 0 1rem 3rem rgba(0, 0, 0, 0.175);
   
+  /* Purple color for customers */
+  --purple-color: #6f42c1;
+  
   --transition: all 0.15s ease-in-out;
 }
 
@@ -276,7 +279,7 @@ th, td {
     border-width: var(--border-width);
   }
 }
-}
+
 button:focus,
 button:focus-visible {
   outline: 4px auto -webkit-focus-ring-color;
@@ -549,5 +552,23 @@ button:focus-visible {
 .form-control[readonly]:focus {
   background-color: #f8f9fa !important;
   border-color: #28a745 !important;
+  box-shadow: 0 0 0 0.2rem rgba(40, 167, 69, 0.25) !important;
+}
+
+/* Purple color utilities */
+.text-purple {
+  color: var(--purple-color) !important;
+}
+
+.btn-outline-purple {
+  color: var(--purple-color);
+  border-color: var(--purple-color);
+}
+
+.btn-outline-purple:hover {
+  color: white;
+  background-color: var(--purple-color);
+  border-color: var(--purple-color);
+}
   box-shadow: 0 0 0 0.2rem rgba(40, 167, 69, 0.25) !important;
 }

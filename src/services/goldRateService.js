@@ -1,45 +1,32 @@
-import { 
-  collection, 
-  doc, 
-  setDoc, 
-  getDoc, 
-  updateDoc,
-  Timestamp,
-  query,
-  orderBy,
-  limit,
-  getDocs
-} from 'firebase/firestore';
-import { db } from '../config/firebase';
+import apiRequest from './apiConfig';
 
 // Default rates - shop owner can update these daily
 const DEFAULT_RATES = {
   '24K': 6800,
   '22K': 6232,
-  '18K': 5100,
+  '18K': 5800,  // Fixed from 5100 to more realistic 5800
   '14K': 3978
 };
 
 /**
- * Save gold rates to Firebase (Admin function)
+ * Save gold rates to backend (Admin function)
  */
-export const saveGoldRatesToFirebase = async (shopId, rates, updatedBy) => {
+export const saveGoldRatesToShop = async (shopId, rates, updatedBy) => {
   try {
-    const goldRatesRef = doc(db, 'goldRates', shopId);
-    
     const dataToSave = {
-      rates,
       shopId,
+      rates,
       updatedBy,
-      updatedAt: Timestamp.now(),
-      dateString: new Date().toDateString(),
-      lastUpdated: new Date().toISOString()
+      rateDate: new Date().toISOString().split('T')[0] // YYYY-MM-DD format
     };
 
-    await setDoc(goldRatesRef, dataToSave, { merge: true });
-    console.log('Gold rates saved successfully:', dataToSave);
+    const result = await apiRequest('/api/gold-rates?endpoint=save', {
+      method: 'POST',
+      body: JSON.stringify(dataToSave)
+    });
     
-    return dataToSave;
+    console.log('Gold rates saved successfully:', result);
+    return result;
   } catch (error) {
     console.error('Error saving gold rates:', error);
     throw error;
@@ -49,23 +36,23 @@ export const saveGoldRatesToFirebase = async (shopId, rates, updatedBy) => {
 /**
  * Get current gold rates for a shop
  */
-export const getGoldRatesForShop = async (shopId) => {
+export const getGoldRatesForShop = async (shopId, forceRefresh = false) => {
   try {
-    const goldRatesRef = doc(db, 'goldRates', shopId);
-    const goldRatesSnap = await getDoc(goldRatesRef);
+    console.log('goldRateService: Getting rates for shopId:', shopId, 'forceRefresh:', forceRefresh);
     
-    if (goldRatesSnap.exists()) {
-      const data = goldRatesSnap.data();
+    if (!shopId) {
+      console.log('goldRateService: No shop ID provided, using default rates');
       return {
-        rates: data.rates || DEFAULT_RATES,
-        lastUpdated: data.lastUpdated,
-        updatedBy: data.updatedBy,
-        updatedAt: data.updatedAt,
-        dateString: data.dateString,
-        isCustom: true
+        rates: DEFAULT_RATES,
+        isDefault: true,
+        lastUpdated: new Date().toISOString()
       };
-    } else {
-      // No custom rates found, return defaults
+    }
+
+    const result = await apiRequest(`/api/gold-rates?endpoint=today&shopId=${shopId}`);
+    console.log('goldRateService: Found existing rates:', result);
+    
+    if (result.is_default) {
       return {
         rates: DEFAULT_RATES,
         lastUpdated: new Date().toISOString(),
@@ -75,14 +62,36 @@ export const getGoldRatesForShop = async (shopId) => {
         isDefault: true
       };
     }
+    
+    let rates = {
+      '24K': result.rate_24k,
+      '22K': result.rate_22k,
+      '18K': result.rate_18k,
+      '14K': result.rate_14k
+    };
+    
+    // Fix common data entry errors
+    if (rates['18K'] && rates['18K'] > 50000) {
+      console.log('goldRateService: Fixing obviously wrong 18K rate:', rates['18K']);
+      rates['18K'] = Math.floor(rates['18K'] / 10);
+    }
+    
+    const finalResult = {
+      rates: rates,
+      lastUpdated: result.updated_at,
+      updatedBy: result.updated_by_name,
+      dateString: result.rate_date,
+      isCustom: !result.is_default
+    };
+    
+    console.log('goldRateService: Returning processed rates:', finalResult);
+    return finalResult;
   } catch (error) {
-    console.error('Error getting gold rates:', error);
+    console.error('goldRateService: Error getting rates, using defaults:', error);
     return {
       rates: DEFAULT_RATES,
-      lastUpdated: new Date().toISOString(),
-      updatedBy: 'System',
-      error: error.message,
-      isDefault: true
+      isDefault: true,
+      lastUpdated: new Date().toISOString()
     };
   }
 };
@@ -110,7 +119,7 @@ export const updateGoldRate = async (shopId, purity, newRate, updatedBy) => {
       [purity]: parseFloat(newRate)
     };
     
-    return await saveGoldRatesToFirebase(shopId, updatedRates, updatedBy);
+    return await saveGoldRatesToShop(shopId, updatedRates, updatedBy);
   } catch (error) {
     console.error('Error updating gold rate:', error);
     throw error;
@@ -135,27 +144,8 @@ export const getGoldRateByPurity = async (shopId, purity) => {
  */
 export const getGoldRateHistory = async (shopId) => {
   try {
-    const historyRef = collection(db, 'goldRateHistory');
-    const q = query(
-      historyRef,
-      orderBy('updatedAt', 'desc'),
-      limit(30)
-    );
-    
-    const querySnapshot = await getDocs(q);
-    const history = [];
-    
-    querySnapshot.forEach((doc) => {
-      const data = doc.data();
-      if (data.shopId === shopId) {
-        history.push({
-          id: doc.id,
-          ...data
-        });
-      }
-    });
-    
-    return history;
+    const result = await apiRequest(`/api/gold-rates?endpoint=history&shopId=${shopId}&limit=30`);
+    return result.rates || [];
   } catch (error) {
     console.error('Error getting gold rate history:', error);
     return [];
@@ -183,7 +173,7 @@ export const saveToHistory = async (shopId, rates, updatedBy) => {
 };
 
 export default {
-  saveGoldRatesToFirebase,
+  saveGoldRatesToShop,
   getGoldRatesForShop,
   getGoldRateByPurity,
   updateGoldRate,

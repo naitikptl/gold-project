@@ -1,14 +1,6 @@
-import { 
-  collection, 
-  getDocs, 
-  doc, 
-  updateDoc, 
-  query, 
-  where,
-  writeBatch 
-} from 'firebase/firestore';
-import { db } from '../config/firebase';
-import { normalizePhoneNumber } from './customerService';
+// This service is not needed with PHP backend
+// Data migration is handled by database migrations
+console.warn('dataMigrationService is deprecated - use PHP backend migrations instead');
 
 /**
  * Fix existing data in the database to ensure phone numbers are consistent

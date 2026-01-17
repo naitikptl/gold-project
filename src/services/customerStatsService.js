@@ -1,15 +1,6 @@
-import { 
-  collection, 
-  getDocs, 
-  doc, 
-  getDoc,
-  updateDoc, 
-  query, 
-  where,
-  Timestamp 
-} from 'firebase/firestore';
-import { db } from '../config/firebase';
-import { normalizePhoneNumber } from './customerService';
+// This service is deprecated with PHP backend
+// Customer stats are now calculated server-side
+console.warn('customerStatsService is deprecated - use PHP backend API instead');
 
 /**
  * Recalculate and update customer statistics based on actual bill data

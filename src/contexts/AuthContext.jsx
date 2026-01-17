@@ -1,15 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
-  signOut,
-  onAuthStateChanged,
-  RecaptchaVerifier,
-  signInWithPhoneNumber,
-  PhoneAuthProvider,
-  signInWithCredential
-} from 'firebase/auth';
-import { auth } from '../config/firebase';
+import authService from '../services/authService';
 
 const AuthContext = createContext();
 
@@ -24,90 +14,104 @@ export const useAuth = () => {
 export const AuthProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [confirmationResult, setConfirmationResult] = useState(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
-  const signup = async (email, password) => {
-    return createUserWithEmailAndPassword(auth, email, password);
+  const signup = async (email, password, fullName, phoneNumber) => {
+    try {
+      const userData = { email, password, fullName, phoneNumber };
+      const result = await authService.register(userData);
+      if (result.user) {
+        setCurrentUser(result.user);
+        setIsAuthenticated(true);
+      }
+      return result;
+    } catch (error) {
+      console.error('Signup error:', error);
+      throw error;
+    }
   };
 
   const login = async (email, password) => {
-    return signInWithEmailAndPassword(auth, email, password);
-  };
-
-  const logout = () => {
-    return signOut(auth);
-  };
-
-  const setupRecaptcha = () => {
-    if (!window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(
-        'recaptcha-container',
-        {
-          size: 'invisible',
-          callback: () => {
-            console.log('Recaptcha verified');
-          },
-          'expired-callback': () => {
-            console.log('Recaptcha expired');
-          }
-        },
-        auth
-      );
-    }
-  };
-
-  const signupWithPhone = async (phoneNumber) => {
     try {
-      setupRecaptcha();
-      const appVerifier = window.recaptchaVerifier;
-      const confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
-      setConfirmationResult(confirmationResult);
-      return confirmationResult;
+      const result = await authService.login(email, password);
+      if (result.user) {
+        setCurrentUser(result.user);
+        setIsAuthenticated(true);
+      }
+      return result;
     } catch (error) {
-      console.error('Error during phone signup:', error);
+      console.error('Login error:', error);
       throw error;
     }
+  };
+
+  const logout = async () => {
+    try {
+      await authService.logout();
+      setCurrentUser(null);
+      setIsAuthenticated(false);
+    } catch (error) {
+      console.error('Logout error:', error);
+      throw error;
+    }
+  };
+
+  // Phone authentication - placeholder for now
+  const signupWithPhone = async (phoneNumber) => {
+    throw new Error('Phone authentication not yet implemented with PHP backend');
   };
 
   const loginWithPhone = async (phoneNumber) => {
-    try {
-      setupRecaptcha();
-      const appVerifier = window.recaptchaVerifier;
-      const confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
-      setConfirmationResult(confirmationResult);
-      return confirmationResult;
-    } catch (error) {
-      console.error('Error during phone login:', error);
-      throw error;
-    }
+    throw new Error('Phone authentication not yet implemented with PHP backend');
   };
 
   const verifyPhone = async (verificationCode) => {
-    try {
-      if (!confirmationResult) {
-        throw new Error('No confirmation result available');
-      }
-      const result = await confirmationResult.confirm(verificationCode);
-      setConfirmationResult(null);
-      return result;
-    } catch (error) {
-      console.error('Error verifying phone:', error);
-      throw error;
-    }
+    throw new Error('Phone authentication not yet implemented with PHP backend');
   };
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setCurrentUser(user);
-      setLoading(false);
-    });
+    const initAuth = async () => {
+      try {
+        if (authService.isAuthenticated()) {
+          // Try to get fresh profile data
+          try {
+            const user = await authService.getProfile();
+            setCurrentUser(user);
+            setIsAuthenticated(true);
+          } catch (profileError) {
+            console.error('Failed to get profile, using cached user:', profileError);
+            // Use cached user data from localStorage as fallback
+            const cachedUser = authService.getCurrentUser();
+            if (cachedUser) {
+              setCurrentUser(cachedUser);
+              setIsAuthenticated(true);
+            } else {
+              // No cached user, logout
+              authService.logout();
+              setCurrentUser(null);
+              setIsAuthenticated(false);
+            }
+          }
+        } else {
+          setCurrentUser(null);
+          setIsAuthenticated(false);
+        }
+      } catch (error) {
+        console.error('Auth initialization error:', error);
+        setCurrentUser(null);
+        setIsAuthenticated(false);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-    return unsubscribe;
+    initAuth();
   }, []);
 
   const value = {
     currentUser,
     loading,
+    isAuthenticated,
     signup,
     login,
     logout,
@@ -119,7 +123,6 @@ export const AuthProvider = ({ children }) => {
   return (
     <AuthContext.Provider value={value}>
       {!loading && children}
-      <div id="recaptcha-container"></div>
     </AuthContext.Provider>
   );
 };

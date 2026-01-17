@@ -17,7 +17,7 @@ export const ShopProvider = ({ children }) => {
   const [shopId, setShopId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [userRole, setUserRole] = useState(null); // 'owner' or 'employee'
-  const [permissions, setPermissions] = useState([]);
+  const [permissions, setPermissions] = useState({});
   const { currentUser } = useAuth();
 
   useEffect(() => {
@@ -27,47 +27,49 @@ export const ShopProvider = ({ children }) => {
         setShop(null);
         setShopId(null);
         setUserRole(null);
-        setPermissions([]);
+        setPermissions({});
         setLoading(false);
         return;
       }
 
       try {
-        console.log('Loading shop for user:', currentUser.uid);
-        const userShop = await getShopByUser(currentUser.uid);
-        if (userShop) {
-          console.log('Shop found:', userShop);
-          console.log('Shop userPermissions:', userShop.userPermissions);
+        console.log('Loading shop for user:', currentUser.id || currentUser.uid);
+        const userShop = await getShopByUser();
+        console.log('getShopByUser returned:', userShop);
+        
+        // Check if userShop is null, undefined, or an empty object
+        if (userShop && userShop.id) {
+          console.log('Shop found with ID:', userShop.id);
           setShop(userShop);
           setShopId(userShop.id);
           
-          // Determine user role
-          if (userShop.ownerId === currentUser.uid) {
+          // Determine user role from the response
+          if (userShop.role === 'owner' || userShop.owner_id === currentUser.id) {
             console.log('User is shop owner');
             setUserRole('owner');
-            setPermissions(['all']); // Owners have all permissions
-          } else if (userShop.employees && userShop.employees.includes(currentUser.uid)) {
-            console.log('User is employee');
-            console.log('Employee permissions from userShop.userPermissions:', userShop.userPermissions);
+            setPermissions({ all: true }); // Owners have all permissions
+          } else {
+            console.log('User is employee with role:', userShop.role);
+            console.log('Employee permissions:', userShop.permissions);
             setUserRole('employee');
-            // Get employee permissions from the shop data
-            const employeePermissions = userShop.userPermissions || [];
-            console.log('Setting permissions to:', employeePermissions);
-            setPermissions(employeePermissions);
+            // Permissions should be an object from backend
+            const perms = userShop.permissions || {};
+            console.log('Setting permissions:', perms);
+            setPermissions(perms);
           }
         } else {
-          console.log('No shop found for user');
+          console.log('No shop found for user - userShop is:', userShop);
           setShop(null);
           setShopId(null);
           setUserRole(null);
-          setPermissions([]);
+          setPermissions({});
         }
       } catch (error) {
         console.error('Error loading shop:', error);
         setShop(null);
         setShopId(null);
         setUserRole(null);
-        setPermissions([]);
+        setPermissions({});
       } finally {
         setLoading(false);
       }
@@ -81,19 +83,18 @@ export const ShopProvider = ({ children }) => {
     if (currentUser) {
       const checkShopStatus = async () => {
         try {
-          const userShop = await getShopByUser(currentUser.uid);
+          const userShop = await getShopByUser();
           if (userShop && !shop) {
             // User just joined a shop, update state
             setShop(userShop);
             setShopId(userShop.id);
             
-            if (userShop.ownerId === currentUser.uid) {
+            if (userShop.role === 'owner' || userShop.owner_id === currentUser.id) {
               setUserRole('owner');
-              setPermissions(['all']);
-            } else if (userShop.employees && userShop.employees.includes(currentUser.uid)) {
+              setPermissions({ all: true });
+            } else {
               setUserRole('employee');
-              const employeePermissions = userShop.userPermissions || [];
-              setPermissions(employeePermissions);
+              setPermissions(userShop.permissions || {});
             }
           }
         } catch (error) {
@@ -162,12 +163,19 @@ export const ShopProvider = ({ children }) => {
     }
   };
 
+  // Helper function to check if user has a specific permission
+  const hasPermission = (permission) => {
+    if (userRole === 'owner') return true; // Owners have all permissions
+    return permissions.includes(permission);
+  };
+
   const value = {
     shop,
     shopId,
     loading,
     userRole,
     permissions,
+    hasPermission,
     createNewShop,
     refreshShopData
   };
