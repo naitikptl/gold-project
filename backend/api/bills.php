@@ -382,11 +382,20 @@ function generateBillNumber($db) {
 
 // Helper functions
 function getBillWithItems($db, $billId) {
-    // Get bill with customer details
+    // Get bill with customer and shop details
     $stmt = $db->prepare("
-        SELECT b.*, c.name as customerName, c.phone as customerPhone, c.address as customerAddress 
+        SELECT b.*, 
+               c.name as customerName, 
+               c.phone as customerPhone, 
+               c.email as customerEmail,
+               c.address as customerAddress,
+               s.name as shopName,
+               s.address as shopAddress,
+               s.phone as shopPhone,
+               s.gst_number as shopGstin
         FROM bills b
         LEFT JOIN customers c ON b.customer_id = c.id
+        LEFT JOIN shops s ON b.shop_id = s.id
         WHERE b.id = ?
     ");
     $stmt->execute([$billId]);
@@ -396,9 +405,41 @@ function getBillWithItems($db, $billId) {
         // Get bill items
         $itemsStmt = $db->prepare("SELECT * FROM bill_items WHERE bill_id = ?");
         $itemsStmt->execute([$billId]);
-        $bill['items'] = $itemsStmt->fetchAll();
+        $items = $itemsStmt->fetchAll();
         
-        error_log("getBillWithItems - Bill ID: $billId, Items count: " . count($bill['items']));
+        // Format items for frontend (map database column names to expected frontend names)
+        $formattedItems = [];
+        $totalWeight = 0;
+        foreach ($items as $item) {
+            $weight = floatval($item['gross_weight'] ?? 0);
+            $totalWeight += $weight;
+            
+            $formattedItems[] = [
+                'name' => $item['item_name'] ?? '',
+                'itemName' => $item['item_name'] ?? '',
+                'purity' => $item['purity'] ?? '22K',
+                'weight' => $weight,
+                'grossWeight' => $weight,
+                'netWeight' => floatval($item['net_weight'] ?? 0),
+                'pricePerGram' => floatval($item['rate_per_gram'] ?? 0),
+                'ratePerGram' => floatval($item['rate_per_gram'] ?? 0),
+                'makingCharges' => floatval($item['making_charges'] ?? 0),
+                'totalPrice' => floatval($item['total_amount'] ?? 0),
+                'total' => floatval($item['total_amount'] ?? 0)
+            ];
+        }
+        
+        $bill['items'] = $formattedItems;
+        $bill['goldItems'] = $formattedItems; // Also provide as goldItems for compatibility
+        $bill['totalWeight'] = $totalWeight;
+        
+        // Format bill fields for frontend
+        $bill['billNumber'] = $bill['bill_number'] ?? '';
+        $bill['totalPrice'] = floatval($bill['total_amount'] ?? 0);
+        $bill['date'] = $bill['bill_date'] ?? $bill['created_at'] ?? '';
+        $bill['createdAt'] = $bill['created_at'] ?? '';
+        
+        error_log("getBillWithItems - Bill ID: $billId, Items count: " . count($formattedItems) . ", Total weight: $totalWeight");
     }
     
     return $bill;

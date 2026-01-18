@@ -136,21 +136,21 @@ export const ShopProvider = ({ children }) => {
         const userShop = await getShopByUser(currentUser.uid);
         if (userShop) {
           console.log('Shop refreshed:', userShop);
-          console.log('Shop userPermissions:', userShop.userPermissions);
+          console.log('Shop permissions:', userShop.permissions);
           setShop(userShop);
           setShopId(userShop.id);
           
           // Determine user role
-          if (userShop.ownerId === currentUser.uid) {
+          if (userShop.role === 'owner' || userShop.ownerId === currentUser.uid || userShop.owner_id === currentUser.id) {
             console.log('User is shop owner');
             setUserRole('owner');
-            setPermissions(['all']); // Owners have all permissions
-          } else if (userShop.employees && userShop.employees.includes(currentUser.uid)) {
+            setPermissions({ all: true }); // Owners have all permissions
+          } else {
             console.log('User is employee');
-            console.log('Employee permissions from userShop.userPermissions:', userShop.userPermissions);
+            console.log('Employee permissions from userShop.permissions:', userShop.permissions);
             setUserRole('employee');
-            // Get employee permissions from the shop data
-            const employeePermissions = userShop.userPermissions || [];
+            // Get employee permissions from the shop data - should be an object
+            const employeePermissions = userShop.permissions || {};
             console.log('Setting permissions to:', employeePermissions);
             setPermissions(employeePermissions);
           }
@@ -166,7 +166,17 @@ export const ShopProvider = ({ children }) => {
   // Helper function to check if user has a specific permission
   const hasPermission = (permission) => {
     if (userRole === 'owner') return true; // Owners have all permissions
-    return permissions.includes(permission);
+    
+    // Handle different permission formats
+    if (Array.isArray(permissions)) {
+      // Array format: ['view_bills', 'create_bills']
+      return permissions.includes(permission) || permissions.includes('all');
+    } else if (typeof permissions === 'object' && permissions !== null) {
+      // Object format: {view_bills: true, create_bills: false}
+      return permissions[permission] === true || permissions.all === true;
+    }
+    
+    return false;
   };
 
   const value = {

@@ -244,8 +244,8 @@ function getCustomerByPhone($db) {
 function getCustomersByShop($db) {
     $user = JWT::verify();
     $shopId = $_GET['shopId'] ?? 0;
-    $limit = $_GET['limit'] ?? 50;
-    $offset = $_GET['offset'] ?? 0;
+    $limit = (int)($_GET['limit'] ?? 50);
+    $offset = (int)($_GET['offset'] ?? 0);
     
     error_log("getCustomersByShop - shopId: $shopId, limit: $limit, offset: $offset");
     
@@ -255,17 +255,26 @@ function getCustomersByShop($db) {
         return;
     }
     
+    // Validate limit and offset to prevent SQL injection
+    if ($limit < 1 || $limit > 1000) {
+        $limit = 50;
+    }
+    if ($offset < 0) {
+        $offset = 0;
+    }
+    
     try {
+        // Use direct integer values in LIMIT/OFFSET instead of binding
         $stmt = $db->prepare("
             SELECT c.*, cs.total_purchases, cs.visit_count, cs.last_purchase_date 
             FROM customers c 
             LEFT JOIN customer_stats cs ON c.id = cs.customer_id 
             WHERE c.shop_id = ? 
             ORDER BY c.created_at DESC 
-            LIMIT ? OFFSET ?
+            LIMIT $limit OFFSET $offset
         ");
         
-        $stmt->execute([$shopId, (int)$limit, (int)$offset]);
+        $stmt->execute([$shopId]);
         
         $customers = $stmt->fetchAll();
         
@@ -281,8 +290,8 @@ function getCustomersByShop($db) {
         Response::success([
             'customers' => $customers,
             'total' => $total,
-            'limit' => (int)$limit,
-            'offset' => (int)$offset
+            'limit' => $limit,
+            'offset' => $offset
         ], 'Customers retrieved successfully');
         
     } catch (PDOException $e) {
