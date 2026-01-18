@@ -247,8 +247,12 @@ function getCustomersByShop($db) {
     $limit = $_GET['limit'] ?? 50;
     $offset = $_GET['offset'] ?? 0;
     
+    error_log("getCustomersByShop - shopId: $shopId, limit: $limit, offset: $offset");
+    
     if (!$shopId) {
+        error_log("getCustomersByShop - Error: Shop ID is required");
         Response::error('Shop ID is required');
+        return;
     }
     
     try {
@@ -257,27 +261,35 @@ function getCustomersByShop($db) {
             FROM customers c 
             LEFT JOIN customer_stats cs ON c.id = cs.customer_id 
             WHERE c.shop_id = ? 
-            ORDER BY c.last_visit DESC 
+            ORDER BY c.created_at DESC 
             LIMIT ? OFFSET ?
         ");
         
-        $stmt->execute([$shopId, $limit, $offset]);
+        $stmt->execute([$shopId, (int)$limit, (int)$offset]);
         
         $customers = $stmt->fetchAll();
+        
+        error_log("getCustomersByShop - Found " . count($customers) . " customers");
         
         // Get total count
         $countStmt = $db->prepare("SELECT COUNT(*) as total FROM customers WHERE shop_id = ?");
         $countStmt->execute([$shopId]);
         $total = $countStmt->fetch()['total'];
         
+        error_log("getCustomersByShop - Total count: $total");
+        
         Response::success([
             'customers' => $customers,
             'total' => $total,
-            'limit' => $limit,
-            'offset' => $offset
+            'limit' => (int)$limit,
+            'offset' => (int)$offset
         ], 'Customers retrieved successfully');
         
     } catch (PDOException $e) {
+        error_log("getCustomersByShop - PDO Error: " . $e->getMessage());
+        Response::error('Failed to get customers', 500, $e->getMessage());
+    } catch (Exception $e) {
+        error_log("getCustomersByShop - Exception: " . $e->getMessage());
         Response::error('Failed to get customers', 500, $e->getMessage());
     }
 }

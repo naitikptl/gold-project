@@ -90,6 +90,12 @@ switch ($endpoint) {
         }
         break;
     
+    case 'delete-token':
+        if ($method === 'POST') {
+            deleteEmployeeToken($db);
+        }
+        break;
+    
     case 'employees':
         if ($method === 'GET') {
             getShopEmployees($db);
@@ -99,6 +105,12 @@ switch ($endpoint) {
     case 'remove-employee':
         if ($method === 'POST') {
             removeEmployee($db);
+        }
+        break;
+    
+    case 'delete-employee':
+        if ($method === 'POST') {
+            deleteEmployee($db);
         }
         break;
     
@@ -305,23 +317,37 @@ function getUserShops($db) {
         
         // If not owner, check if employee
         $stmt = $db->prepare("
-            SELECT s.*, se.role, se.permissions, u.full_name as owner_name
+            SELECT s.*, se.role, se.permissions, se.is_active, u.full_name as owner_name
             FROM shops s
             JOIN shop_employees se ON s.id = se.shop_id
             JOIN users u ON s.owner_id = u.id
-            WHERE se.user_id = ? AND se.is_active = 1
+            WHERE se.user_id = ?
         ");
         $stmt->execute([$user['userId']]);
         
         $employeeShop = $stmt->fetch();
         
         if ($employeeShop) {
+            // Check if employee is deactivated
+            if ($employeeShop['is_active'] == 0) {
+                Response::error('Your access has been deactivated by the shop owner. Please contact them to regain access.', 403);
+            }
+            
             // Parse permissions JSON if it's a string
             if ($employeeShop['permissions'] && is_string($employeeShop['permissions'])) {
                 $employeeShop['permissions'] = json_decode($employeeShop['permissions'], true);
             }
             Response::success($employeeShop, 'User shop retrieved successfully');
         } else {
+            // Check if user was an employee but got deleted
+            $checkStmt = $db->prepare("SELECT role FROM users WHERE id = ?");
+            $checkStmt->execute([$user['userId']]);
+            $userRole = $checkStmt->fetch();
+            
+            if ($userRole && $userRole['role'] === 'employee') {
+                Response::error('You have been removed from the shop by the owner. You no longer have access. Please contact your shop owner.', 403);
+            }
+            
             Response::success(null, 'No shop found for user');
         }
         
@@ -576,6 +602,109 @@ function joinShop($db) {
     } catch (PDOException $e) {
         $db->rollBack();
         Response::error('Failed to join shop', 500, $e->getMessage());
+    }
+}
+
+function deleteEmployeeToken($db) {
+    $user = JWT::verify();
+    $data = json_decode(file_get_contents('php://input'), true);
+    
+    if (!$data) {
+        Response::error('Invalid JSON data');
+    }
+    
+    $tokenId = $data['tokenId'] ?? 0;
+    $shopId = $data['shopId'] ?? 0;
+    
+    if (!$tokenId || !$shopId) {
+        Response::error('Token ID and Shop ID are required');
+    }
+    
+    try {
+        // Verify user owns the shop
+        $stmt = $db->prepare("SELECT id FROM shops WHERE id = ? AND owner_id = ?");
+        $stmt->execute([$shopId, $user['userId']]);
+        
+        if ($stmt->rowCount() === 0) {
+            Response::forbidden('You can only delete tokens from your own shop');
+        }
+        
+        // Delete the token
+        $stmt = $db->prepare("DELETE FROM employee_tokens WHERE id = ? AND shop_id = ?");
+        $stmt->execute([$tokenId, $shopId]);
+        
+        if ($stmt->rowCount() === 0) {
+            Response::error('Token not found or already deleted', 404);
+        }
+        
+        Response::success(null, 'Employee token deleted successfully');
+        
+    } catch (PDOException $e) {
+        Response::error('Failed to delete token', 500, $e->getMessage());
+    }
+}
+
+function deleteEmployee($db) {
+    $user = JWT::verify();
+    $data = json_decode(file_get_contents('php://input'), true);
+    
+    error_log("deleteEmployee - Request data: " . json_encode($data));
+    error_log("deleteEmployee - Owner userId: " . $user['userId']);
+    
+    if (!$data) {
+        error_log("deleteEmployee - Invalid JSON data");
+        Response::error('Invalid JSON data');
+    }
+    
+    $userId = $data['userId'] ?? 0;
+    $shopId = $data['shopId'] ?? 0;
+    
+    error_log("deleteEmployee - userId: $userId, shopId: $shopId");
+    
+    if (!$userId || !$shopId) {
+        error_log("deleteEmployee - Missing userId or shopId");
+        Response::error('User ID and Shop ID are required');
+    }
+    
+    try {
+        // Verify user owns the shop
+        $stmt = $db->prepare("SELECT id FROM shops WHERE id = ? AND owner_id = ?");
+        $stmt->execute([$shopId, $user['userId']]);
+        
+        if ($stmt->rowCount() === 0) {
+            error_log("deleteEmployee - User does not own shop $shopId");
+            Response::forbidden('You can only delete employees from your own shop');
+        }
+        
+        error_log("deleteEmployee - Owner verified, attempting to delete employee");
+        
+        // Check if employee exists before deleting
+        $checkStmt = $db->prepare("SELECT user_id FROM shop_employees WHERE user_id = ? AND shop_id = ?");
+        $checkStmt->execute([$userId, $shopId]);
+        
+        if ($checkStmt->rowCount() === 0) {
+            error_log("deleteEmployee - Employee not found in shop_employees table");
+            Response::error('Employee not found or already deleted', 404);
+        }
+        
+        // Permanently delete the employee from shop_employees table
+        $stmt = $db->prepare("DELETE FROM shop_employees WHERE user_id = ? AND shop_id = ?");
+        $stmt->execute([$userId, $shopId]);
+        
+        $deletedRows = $stmt->rowCount();
+        error_log("deleteEmployee - Deleted $deletedRows row(s) from shop_employees");
+        
+        if ($deletedRows === 0) {
+            error_log("deleteEmployee - No rows deleted");
+            Response::error('Failed to delete employee', 500);
+        }
+        
+        error_log("deleteEmployee - Employee successfully deleted");
+        Response::success(null, 'Employee permanently deleted from shop');
+        
+    } catch (PDOException $e) {
+        error_log("deleteEmployee - PDO Error: " . $e->getMessage());
+        Response::error('Failed to delete employee', 500, $e->getMessage());
     }
 }
 

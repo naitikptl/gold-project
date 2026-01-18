@@ -36,11 +36,20 @@ const AdminDashboard = () => {
   const [allBills, setAllBills] = useState([]);
   const [allCustomers, setAllCustomers] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [pendingTokens, setPendingTokens] = useState([]);
   const [billsLoading, setBillsLoading] = useState(false);
   const [customersLoading, setCustomersLoading] = useState(false);
   const [employeesLoading, setEmployeesLoading] = useState(false);
   const [expandedCustomers, setExpandedCustomers] = useState(new Set());
   const [showPermissionModal, setShowPermissionModal] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [confirmModalData, setConfirmModalData] = useState({
+    title: '',
+    message: '',
+    onConfirm: null,
+    confirmText: 'Confirm',
+    confirmClass: 'btn-danger'
+  });
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [permissions, setPermissions] = useState({
     view_bills: false,
@@ -173,25 +182,101 @@ const AdminDashboard = () => {
   };
 
   const handleDeleteToken = async (tokenToDelete) => {
-    if (window.confirm(`Are you sure you want to permanently delete the token for ${tokenToDelete.employeeName}? This action cannot be undone and will remove all records of this employee token.`)) {
-      setDeleteLoading(tokenToDelete.token);
-      try {
-        // Filter out the token to delete
-        const updatedTokens = shopOwnerData.employeeTokens.filter(t => t.token !== tokenToDelete.token);
-        
-        await updateShopOwnerData({
-          employeeTokens: updatedTokens
-        });
-        
-        // Refresh admin data to show updated token list
-        await refreshAdminData();
-      } catch (error) {
-        console.error('Error deleting token:', error);
-        alert('Failed to delete employee token. Please try again.');
-      } finally {
-        setDeleteLoading(null);
+    setConfirmModalData({
+      title: '🗑️ Delete Employee Token',
+      message: (
+        <div>
+          <p className="mb-3"><strong>Are you sure you want to permanently delete the token for {tokenToDelete.full_name || 'this employee'}?</strong></p>
+          <div className="alert alert-warning mb-0">
+            <i className="fas fa-exclamation-triangle me-2"></i>
+            This action cannot be undone and will remove all records of this employee token.
+          </div>
+        </div>
+      ),
+      confirmText: 'Delete Token',
+      confirmClass: 'btn-danger',
+      onConfirm: async () => {
+        setDeleteLoading(tokenToDelete.id);
+        try {
+          const currentShopId = shopId || shopOwnerData?.id;
+          if (!currentShopId) {
+            alert('Shop ID not found');
+            return;
+          }
+
+          await apiRequest('/api/shops?endpoint=delete-token', {
+            method: 'POST',
+            body: JSON.stringify({
+              shopId: currentShopId,
+              tokenId: tokenToDelete.id
+            })
+          });
+          
+          await loadEmployees();
+          alert('Token deleted successfully!');
+        } catch (error) {
+          console.error('Error deleting token:', error);
+          alert('Failed to delete employee token. Please try again.');
+        } finally {
+          setDeleteLoading(null);
+          setShowConfirmModal(false);
+        }
       }
-    }
+    });
+    setShowConfirmModal(true);
+  };
+
+  const handleDeleteEmployee = async (employee) => {
+    setConfirmModalData({
+      title: '⚠️ PERMANENTLY DELETE EMPLOYEE',
+      message: (
+        <div>
+          <p className="mb-3"><strong>Are you sure you want to PERMANENTLY DELETE {employee.full_name}?</strong></p>
+          <div className="alert alert-danger">
+            <p className="mb-2"><strong>This will:</strong></p>
+            <ul className="mb-2">
+              <li>Remove them from your shop permanently</li>
+              <li>Delete all their access records</li>
+              <li><strong>This action CANNOT be undone</strong></li>
+            </ul>
+          </div>
+          <div className="alert alert-info mb-0">
+            <i className="fas fa-info-circle me-2"></i>
+            If you just want to temporarily disable access, use <strong>Deactivate</strong> instead.
+          </div>
+        </div>
+      ),
+      confirmText: 'Delete Permanently',
+      confirmClass: 'btn-danger',
+      onConfirm: async () => {
+        setDeleteLoading(employee.user_id);
+        try {
+          const currentShopId = shopId || shopOwnerData?.id;
+          if (!currentShopId) {
+            alert('Shop ID not found');
+            return;
+          }
+
+          await apiRequest('/api/shops?endpoint=delete-employee', {
+            method: 'POST',
+            body: JSON.stringify({
+              shopId: currentShopId,
+              userId: employee.user_id
+            })
+          });
+
+          await loadEmployees();
+          alert(`${employee.full_name} has been permanently deleted from your shop.`);
+        } catch (error) {
+          console.error('Error deleting employee:', error);
+          alert('Failed to delete employee. Please try again.');
+        } finally {
+          setDeleteLoading(null);
+          setShowConfirmModal(false);
+        }
+      }
+    });
+    setShowConfirmModal(true);
   };
 
   const handleDeactivateEmployee = async (employee) => {
@@ -360,9 +445,12 @@ const AdminDashboard = () => {
       const employeesData = await getShopEmployees(currentShopId);
       console.log('Loaded employees:', employeesData);
       setEmployees(employeesData.employees || []);
+      setPendingTokens(employeesData.tokens || []);
+      console.log('Loaded pending tokens:', employeesData.tokens);
     } catch (error) {
       console.error('Error loading employees:', error);
       setEmployees([]);
+      setPendingTokens([]);
     } finally {
       setEmployeesLoading(false);
     }
@@ -671,7 +759,7 @@ const AdminDashboard = () => {
                 <div className="card">
                   <div className="card-header">
                     <h6 className="mb-0">
-                      <i className="fas fa-users me-2"></i>Active Employees
+                      <i className="fas fa-users me-2"></i>Employee Management
                     </h6>
                   </div>
                   <div className="card-body text-center">
@@ -770,12 +858,27 @@ const AdminDashboard = () => {
                                             Permissions
                                           </button>
                                           <button 
-                                            className="btn btn-sm btn-danger"
+                                            className="btn btn-sm btn-secondary"
                                             onClick={() => handleDeactivateEmployee(employee)}
                                             title="Deactivate employee"
                                           >
                                             <i className="fas fa-user-slash me-1"></i>
                                             Deactivate
+                                          </button>
+                                          <button 
+                                            className="btn btn-sm btn-danger"
+                                            onClick={() => handleDeleteEmployee(employee)}
+                                            disabled={deleteLoading === employee.user_id}
+                                            title="Permanently delete employee"
+                                          >
+                                            {deleteLoading === employee.user_id ? (
+                                              <i className="fas fa-spinner fa-spin"></i>
+                                            ) : (
+                                              <>
+                                                <i className="fas fa-trash me-1"></i>
+                                                Delete
+                                              </>
+                                            )}
                                           </button>
                                         </div>
                                       </td>
@@ -839,13 +942,113 @@ const AdminDashboard = () => {
                                         </span>
                                       </td>
                                       <td>
+                                        <div className="btn-group" role="group">
+                                          <button 
+                                            className="btn btn-sm btn-success"
+                                            onClick={() => handleActivateEmployee(employee)}
+                                            title="Reactivate employee"
+                                          >
+                                            <i className="fas fa-user-check me-1"></i>
+                                            Activate
+                                          </button>
+                                          <button 
+                                            className="btn btn-sm btn-danger"
+                                            onClick={() => handleDeleteEmployee(employee)}
+                                            disabled={deleteLoading === employee.user_id}
+                                            title="Permanently delete employee"
+                                          >
+                                            {deleteLoading === employee.user_id ? (
+                                              <i className="fas fa-spinner fa-spin"></i>
+                                            ) : (
+                                              <>
+                                                <i className="fas fa-trash me-1"></i>
+                                                Delete
+                                              </>
+                                            )}
+                                          </button>
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </>
+                        )}
+
+                        {/* Pending Employee Tokens Section */}
+                        {pendingTokens.filter(t => t.status === 'pending').length > 0 && (
+                          <>
+                            <h6 className="mb-3 mt-4">
+                              <i className="fas fa-hourglass-half text-warning me-2"></i>
+                              Pending Employee Tokens ({pendingTokens.filter(t => t.status === 'pending').length})
+                            </h6>
+                            <p className="text-muted small mb-3">
+                              These are employee tokens created by the owner but not yet used by employees to register.
+                            </p>
+                            <div className="table-responsive mb-4">
+                              <table className="table table-hover">
+                                <thead className="table-light">
+                                  <tr>
+                                    <th>Token</th>
+                                    <th>Employee Name</th>
+                                    <th>Email</th>
+                                    <th>Status</th>
+                                    <th>Created Date</th>
+                                    <th>Expires</th>
+                                    <th>Actions</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {pendingTokens.filter(t => t.status === 'pending').map((token) => (
+                                    <tr key={token.id} className="table-warning">
+                                      <td>
+                                        <code className="bg-light px-2 py-1 rounded small" style={{fontSize: '0.75rem'}}>
+                                          {token.token?.substring(0, 16)}...
+                                        </code>
+                                      </td>
+                                      <td>
+                                        <div className="d-flex align-items-center">
+                                          <div className="bg-warning text-dark rounded-circle d-flex align-items-center justify-content-center me-2" 
+                                               style={{width: '35px', height: '35px'}}>
+                                            <i className="fas fa-user-clock"></i>
+                                          </div>
+                                          <strong>{token.full_name}</strong>
+                                        </div>
+                                      </td>
+                                      <td>{token.email || 'Not provided'}</td>
+                                      <td>
+                                        <span className="badge bg-warning text-dark">
+                                          <i className="fas fa-hourglass-half me-1"></i>Pending Registration
+                                        </span>
+                                      </td>
+                                      <td className="small">
+                                        {token.joined_at ? new Date(token.joined_at).toLocaleDateString('en-IN', {
+                                          year: 'numeric',
+                                          month: 'short',
+                                          day: 'numeric'
+                                        }) : 'N/A'}
+                                      </td>
+                                      <td className="small">
+                                        {token.expires_at ? new Date(token.expires_at).toLocaleDateString('en-IN', {
+                                          year: 'numeric',
+                                          month: 'short',
+                                          day: 'numeric'
+                                        }) : 'N/A'}
+                                      </td>
+                                      <td>
                                         <button 
-                                          className="btn btn-sm btn-success"
-                                          onClick={() => handleActivateEmployee(employee)}
-                                          title="Reactivate employee"
+                                          className="btn btn-sm btn-outline-danger"
+                                          onClick={() => handleDeleteToken(token)}
+                                          disabled={deleteLoading === token.id}
+                                          title="Delete unused token"
                                         >
-                                          <i className="fas fa-user-check me-1"></i>
-                                          Activate
+                                          {deleteLoading === token.id ? (
+                                            <i className="fas fa-spinner fa-spin me-1"></i>
+                                          ) : (
+                                            <i className="fas fa-trash me-1"></i>
+                                          )}
+                                          Delete
                                         </button>
                                       </td>
                                     </tr>
@@ -856,7 +1059,55 @@ const AdminDashboard = () => {
                           </>
                         )}
 
-                        {employees.length === 0 && (
+                        {/* Used/Expired Tokens Section */}
+                        {pendingTokens.filter(t => t.status === 'used' || t.status === 'expired').length > 0 && (
+                          <>
+                            <h6 className="mb-3 mt-4">
+                              <i className="fas fa-archive text-secondary me-2"></i>
+                              Token History ({pendingTokens.filter(t => t.status === 'used' || t.status === 'expired').length})
+                            </h6>
+                            <div className="table-responsive mb-4">
+                              <table className="table table-hover table-sm">
+                                <thead className="table-light">
+                                  <tr>
+                                    <th>Employee Name</th>
+                                    <th>Email</th>
+                                    <th>Status</th>
+                                    <th>Created</th>
+                                    <th>Expires</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {pendingTokens.filter(t => t.status === 'used' || t.status === 'expired').map((token) => (
+                                    <tr key={token.id} className="text-muted">
+                                      <td>{token.full_name}</td>
+                                      <td className="small">{token.email || 'N/A'}</td>
+                                      <td>
+                                        {token.status === 'used' ? (
+                                          <span className="badge bg-success">
+                                            <i className="fas fa-check me-1"></i>Used
+                                          </span>
+                                        ) : (
+                                          <span className="badge bg-danger">
+                                            <i className="fas fa-times me-1"></i>Expired
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="small">
+                                        {token.joined_at ? new Date(token.joined_at).toLocaleDateString('en-IN') : 'N/A'}
+                                      </td>
+                                      <td className="small">
+                                        {token.expires_at ? new Date(token.expires_at).toLocaleDateString('en-IN') : 'N/A'}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </>
+                        )}
+
+                        {employees.length === 0 && pendingTokens.length === 0 && (
                           <div className="text-center py-5">
                             <i className="fas fa-users text-muted fa-3x mb-3"></i>
                             <h6 className="text-muted">No employees yet</h6>
@@ -864,7 +1115,7 @@ const AdminDashboard = () => {
                           </div>
                         )}
 
-                        {/* Pending Tokens Section */}
+                        {/* OLD Pending Tokens Section - Keep for backward compatibility */}
                         {shopOwnerData?.employeeTokens?.length > 0 && (
                           <>
                             <h6 className="mb-3 mt-4">
@@ -1696,6 +1947,55 @@ const AdminDashboard = () => {
                 >
                   <i className="fas fa-save me-2"></i>
                   Save Permissions
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Modal */}
+      {showConfirmModal && (
+        <div className="modal show d-block" style={{backgroundColor: 'rgba(0,0,0,0.7)'}} onClick={() => setShowConfirmModal(false)}>
+          <div className="modal-dialog modal-dialog-centered" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-content border-0 shadow-lg">
+              <div className="modal-header bg-danger text-white border-0">
+                <h5 className="modal-title fw-bold">
+                  {confirmModalData.title}
+                </h5>
+                <button 
+                  type="button" 
+                  className="btn-close btn-close-white" 
+                  onClick={() => setShowConfirmModal(false)}
+                ></button>
+              </div>
+              <div className="modal-body py-4">
+                {typeof confirmModalData.message === 'string' ? (
+                  <p className="mb-0">{confirmModalData.message}</p>
+                ) : (
+                  confirmModalData.message
+                )}
+              </div>
+              <div className="modal-footer border-0 bg-light">
+                <button 
+                  type="button" 
+                  className="btn btn-secondary px-4"
+                  onClick={() => setShowConfirmModal(false)}
+                >
+                  <i className="fas fa-times me-2"></i>
+                  Cancel
+                </button>
+                <button 
+                  type="button" 
+                  className={`btn ${confirmModalData.confirmClass} px-4`}
+                  onClick={() => {
+                    if (confirmModalData.onConfirm) {
+                      confirmModalData.onConfirm();
+                    }
+                  }}
+                >
+                  <i className="fas fa-check me-2"></i>
+                  {confirmModalData.confirmText}
                 </button>
               </div>
             </div>

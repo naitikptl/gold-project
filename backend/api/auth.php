@@ -191,6 +191,17 @@ function login($db) {
             Response::error('Invalid credentials');
         }
         
+        // Check if employee has been removed from all shops
+        if ($user['role'] === 'employee') {
+            $shopCheckStmt = $db->prepare("SELECT COUNT(*) as shop_count FROM shop_employees WHERE user_id = ?");
+            $shopCheckStmt->execute([$user['id']]);
+            $shopCount = $shopCheckStmt->fetch()['shop_count'];
+            
+            if ($shopCount === 0) {
+                Response::error('Your access has been revoked. You are no longer associated with any shop. Please contact your shop owner.', 403);
+            }
+        }
+        
         // Generate JWT token
         $token = JWT::encode([
             'userId' => $user['id'],

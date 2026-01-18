@@ -155,8 +155,15 @@ export const getCustomerBillHistory = async (phoneNumber, shopId) => {
 // Get all customers for a shop
 export const getAllCustomersForShop = async (shopId, limit = 50, offset = 0) => {
   try {
+    console.log('getAllCustomersForShop called with shopId:', shopId, 'limit:', limit, 'offset:', offset);
     const result = await apiRequest(`/api/customers?endpoint=shop&shopId=${shopId}&limit=${limit}&offset=${offset}`);
-    return result.customers || [];
+    console.log('getAllCustomersForShop result:', result);
+    console.log('Customers array:', result?.customers);
+    console.log('Total count:', result?.total);
+    
+    // apiRequest already extracts data.data, so result is the data object
+    // which contains { customers: [...], total: number, limit: number, offset: number }
+    return result?.customers || [];
   } catch (error) {
     console.error('Error getting all customers for shop:', error);
     return [];
