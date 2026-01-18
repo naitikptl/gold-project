@@ -38,9 +38,6 @@ const ShopDetails = () => {
           <div className="alert alert-warning">
             <h4>No Shop Found</h4>
             <p>You don't seem to be associated with any shop.</p>
-            <Link to="/shop-selection" className="btn btn-primary">
-              Set Up Shop
-            </Link>
           </div>
         </div>
       </div>
@@ -164,13 +161,6 @@ const ShopDetails = () => {
                           <small className="text-muted">Share this code with employees</small>
                         </div>
                       )}
-                    </div>
-                    <div className="col-md-6">
-                      <h6 className="small text-muted mb-2">Edit Shop</h6>
-                      <Link to="/shop-setup" className="btn btn-outline-secondary w-100">
-                        <i className="fas fa-edit me-2"></i>
-                        Edit Shop Details
-                      </Link>
                     </div>
                   </div>
                 </div>

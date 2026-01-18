@@ -599,6 +599,8 @@ const NewBill = () => {
                               <input
                                 type="text"
                                 className="form-control border-0 text-center fw-bold bg-light-gray"
+                                value={item.total ? `₹${item.total.toFixed(2)}` : '₹0.00'}
+                                readOnly
                               />
                             </td>
                             <td className="text-center">

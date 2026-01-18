@@ -2,14 +2,16 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useShop } from '../../contexts/ShopContext';
+import { useAdmin } from '../../contexts/AdminContext';
 
 const PrivateRoute = ({ children }) => {
   const { currentUser, loading: authLoading } = useAuth();
   const { shop, loading: shopLoading } = useShop();
+  const { adminUser, shopOwnerData, loading: adminLoading } = useAdmin();
   const location = useLocation();
 
   // Show loading while auth or shop data is being fetched
-  if (authLoading || shopLoading) {
+  if (authLoading || shopLoading || adminLoading) {
     return (
       <div className="container mt-5 text-center">
         <div className="spinner-border text-primary" role="status">
@@ -25,8 +27,13 @@ const PrivateRoute = ({ children }) => {
     return <Navigate to="/login" />;
   }
 
+  // If user is a shop owner, redirect them to admin dashboard instead of employee pages
+  if (currentUser.role === 'shop_owner' && adminUser && shopOwnerData) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+
   // Don't redirect to shop setup if user is already on shop-related pages
-  const shopPages = ['/shop-setup', '/shop-selection', '/join-shop', '/shop-details'];
+  const shopPages = ['/join-shop', '/shop-details'];
   if (shopPages.includes(location.pathname)) {
     return children;
   }
@@ -47,7 +54,7 @@ const PrivateRoute = ({ children }) => {
       return <Navigate to="/join-shop" />;
     }
     
-    return <Navigate to="/shop-selection" />;
+    return <Navigate to="/join-shop" />;
   }
 
   return children;

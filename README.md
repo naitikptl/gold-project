@@ -2,6 +2,33 @@
 
 A modern web application for managing a gold shop's billing system, featuring digital receipts with QR codes, customer purchase tracking, and secure authentication.
 
+## Quick Start
+
+### Starting the Application
+
+**Option 1: Using NPM Scripts (Recommended)**
+```bash
+# Terminal 1 - Start Backend (PHP Server)
+npm run php
+
+# Terminal 2 - Start Frontend (React)
+npm run dev
+```
+
+**Option 2: Manual Start**
+```bash
+# Terminal 1 - Start Backend
+cd backend
+./start-php-server.sh
+
+# Terminal 2 - Start Frontend
+npm run dev
+```
+
+The application will be available at:
+- **Frontend**: http://localhost:5173
+- **Backend API**: http://localhost:8000
+
 ## Features
 
 ### 🔐 Authentication

@@ -10,8 +10,8 @@ const OwnerRedirect = ({ children }) => {
 
   useEffect(() => {
     if (!loading && currentUser) {
-      // If user is a shop owner, redirect to admin dashboard
-      if (adminUser && shopOwnerData) {
+      // If user is a shop owner (has role 'shop_owner'), redirect to admin dashboard
+      if (currentUser.role === 'shop_owner' && adminUser && shopOwnerData) {
         navigate('/admin/dashboard', { replace: true });
       }
     }
@@ -29,11 +29,11 @@ const OwnerRedirect = ({ children }) => {
   }
 
   // If user is a shop owner, don't render children (they will be redirected)
-  if (adminUser && shopOwnerData) {
+  if (currentUser && currentUser.role === 'shop_owner' && adminUser && shopOwnerData) {
     return null;
   }
 
-  // For regular users, render the children
+  // For employees and regular users, render the children
   return children;
 };
 

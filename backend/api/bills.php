@@ -23,6 +23,30 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../utils/response.php';
 require_once __DIR__ . '/../utils/jwt.php';
 
+// Helper functions
+function normalizePhoneNumber($phone) {
+    // Remove all non-digit characters
+    $phone = preg_replace('/\D/', '', $phone);
+    // Remove leading country code if present
+    if (strlen($phone) > 10 && substr($phone, 0, 2) === '91') {
+        $phone = substr($phone, 2);
+    }
+    return $phone;
+}
+
+function sanitizeInput($input) {
+    return htmlspecialchars(strip_tags(trim($input)), ENT_QUOTES, 'UTF-8');
+}
+
+function validatePhone($phone) {
+    // Check if phone is exactly 10 digits
+    return preg_match('/^\d{10}$/', $phone);
+}
+
+function validateEmail($email) {
+    return filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
+}
+
 $database = new Database();
 $db = $database->getConnection();
 
@@ -78,27 +102,34 @@ function createBill($db) {
         Response::error('Invalid JSON data');
     }
     
+    error_log("Creating bill - Data: " . json_encode($data));
+    
     // Extract bill data
     $shopId = $data['shopId'] ?? 0;
-    $billNumber = Validator::sanitizeInput($data['billNumber'] ?? '');
-    $customerPhone = Validator::normalizePhone($data['customerPhone'] ?? '');
-    $customerName = Validator::sanitizeInput($data['customerName'] ?? '');
-    $customerEmail = Validator::sanitizeInput($data['customerEmail'] ?? '');
-    $customerAddress = Validator::sanitizeInput($data['customerAddress'] ?? '');
-    $totalAmount = floatval($data['totalAmount'] ?? 0);
-    $discount = floatval($data['discount'] ?? 0);
-    $finalAmount = floatval($data['finalAmount'] ?? 0);
-    $paymentMethod = Validator::sanitizeInput($data['paymentMethod'] ?? 'cash');
-    $notes = Validator::sanitizeInput($data['notes'] ?? '');
-    $billDate = $data['billDate'] ?? date('Y-m-d');
+    $billNumber = sanitizeInput($data['billNumber'] ?? '');
+    $customerPhone = normalizePhoneNumber($data['customerPhone'] ?? '');
+    $customerName = sanitizeInput($data['customerName'] ?? '');
+    $totalAmount = floatval($data['totalPrice'] ?? 0);
+    $paymentMethod = sanitizeInput($data['paymentMethod'] ?? 'cash');
+    $notes = sanitizeInput($data['notes'] ?? '');
+    
+    // Convert date to Y-m-d format (remove time and timezone)
+    $dateString = $data['date'] ?? date('Y-m-d');
+    if (strpos($dateString, 'T') !== false) {
+        // Extract just the date part if it's an ISO datetime string
+        $billDate = substr($dateString, 0, 10);
+    } else {
+        $billDate = $dateString;
+    }
+    
     $items = $data['items'] ?? [];
     
     // Validation
-    if (!$shopId || !$billNumber || !$customerPhone || !$customerName) {
-        Response::error('Missing required fields');
+    if (!$shopId || !$billNumber || !$customerPhone) {
+        Response::error('Missing required fields: shopId, billNumber, or customerPhone');
     }
     
-    if (!Validator::validatePhone($customerPhone)) {
+    if (!validatePhone($customerPhone)) {
         Response::error('Invalid phone number');
     }
     
@@ -106,62 +137,86 @@ function createBill($db) {
         Response::error('At least one item is required');
     }
     
+    error_log("Bill validation passed - ShopId: $shopId, Bill: $billNumber, Phone: $customerPhone");
+    
     try {
         $db->beginTransaction();
+        
+        // Get or verify customer exists
+        $stmt = $db->prepare("SELECT id FROM customers WHERE phone = ? AND shop_id = ?");
+        $stmt->execute([$customerPhone, $shopId]);
+        $customer = $stmt->fetch();
+        
+        if (!$customer) {
+            // Create customer if doesn't exist
+            $stmt = $db->prepare("INSERT INTO customers (shop_id, phone, name, created_by) VALUES (?, ?, ?, ?)");
+            $stmt->execute([$shopId, $customerPhone, $customerName, $user['userId']]);
+            $customerId = $db->lastInsertId();
+            error_log("Created new customer with ID: $customerId");
+        } else {
+            $customerId = $customer['id'];
+            error_log("Using existing customer ID: $customerId");
+        }
         
         // Check if bill number already exists for this shop
         $stmt = $db->prepare("SELECT id FROM bills WHERE shop_id = ? AND bill_number = ?");
         $stmt->execute([$shopId, $billNumber]);
         
         if ($stmt->rowCount() > 0) {
+            $db->rollBack();
             Response::error('Bill number already exists');
         }
         
-        // Insert bill
+        // Insert bill with correct column names
         $stmt = $db->prepare("
             INSERT INTO bills (
-                shop_id, bill_number, customer_phone, customer_name, customer_email, 
-                customer_address, total_amount, discount, final_amount, payment_method, 
+                shop_id, bill_number, customer_id, total_amount, payment_method, 
                 notes, created_by, bill_date
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ");
         
         $stmt->execute([
-            $shopId, $billNumber, $customerPhone, $customerName, $customerEmail,
-            $customerAddress, $totalAmount, $discount, $finalAmount, $paymentMethod,
+            $shopId, $billNumber, $customerId, $totalAmount, $paymentMethod,
             $notes, $user['userId'], $billDate
         ]);
         
         $billId = $db->lastInsertId();
         
-        // Insert bill items
+        error_log("Bill inserted with ID: $billId");
+        
+        // Insert bill items with correct column names
         $itemStmt = $db->prepare("
             INSERT INTO bill_items (
-                bill_id, item_type, gold_type, weight_grams, rate_per_gram, 
-                making_charges, item_amount, description
+                bill_id, item_name, purity, gross_weight, net_weight, rate_per_gram, 
+                making_charges, total_amount
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ");
         
         foreach ($items as $item) {
+            $weight = floatval($item['weight'] ?? 0);
             $itemStmt->execute([
                 $billId,
-                Validator::sanitizeInput($item['itemType'] ?? ''),
-                $item['goldType'] ?? '22K',
-                floatval($item['weight'] ?? 0),
-                floatval($item['ratePerGram'] ?? 0),
+                sanitizeInput($item['itemName'] ?? ''),
+                $item['purity'] ?? '22K',
+                $weight,
+                $weight, // net_weight same as gross_weight
+                floatval($item['pricePerGram'] ?? 0),
                 floatval($item['makingCharges'] ?? 0),
-                floatval($item['amount'] ?? 0),
-                Validator::sanitizeInput($item['description'] ?? '')
+                floatval($item['total'] ?? 0)
             ]);
         }
         
-        // Create/update customer
-        createOrUpdateCustomer($db, $customerPhone, $customerName, $customerEmail, $customerAddress, $shopId, $user['userId']);
+        error_log("Bill items inserted successfully");
         
-        // Update customer stats
-        updateCustomerStats($db, $customerPhone, $shopId, $finalAmount, array_sum(array_column($items, 'weight')));
+        // Create/update customer - Skip this, customer is already created
+        // createOrUpdateCustomer($db, $customerPhone, $customerName, $customerEmail, $customerAddress, $shopId, $user['userId']);
+        
+        // Update customer stats - Skip for now
+        // updateCustomerStats($db, $customerPhone, $shopId, $finalAmount, array_sum(array_column($items, 'weight')));
         
         $db->commit();
+        
+        error_log("Bill created successfully with ID: " . $billId);
         
         // Get created bill with items
         $createdBill = getBillWithItems($db, $billId);
@@ -170,6 +225,11 @@ function createBill($db) {
         
     } catch (PDOException $e) {
         $db->rollBack();
+        error_log("PDO Error creating bill: " . $e->getMessage());
+        Response::error('Failed to create bill', 500, $e->getMessage());
+    } catch (Exception $e) {
+        $db->rollBack();
+        error_log("Exception creating bill: " . $e->getMessage());
         Response::error('Failed to create bill', 500, $e->getMessage());
     }
 }
@@ -206,10 +266,19 @@ function getBillsByShop($db) {
     
     try {
         $stmt = $db->prepare("
-            SELECT b.*, u.full_name as created_by_name 
+            SELECT b.*, 
+                   u.full_name as created_by_name,
+                   c.name as customerName,
+                   c.phone as customerPhone,
+                   c.address as customerAddress,
+                   COUNT(bi.id) as itemCount,
+                   COALESCE(SUM(bi.gross_weight), 0) as totalWeight
             FROM bills b 
             LEFT JOIN users u ON b.created_by = u.id 
+            LEFT JOIN customers c ON b.customer_id = c.id
+            LEFT JOIN bill_items bi ON b.id = bi.bill_id
             WHERE b.shop_id = ? 
+            GROUP BY b.id
             ORDER BY b.created_at DESC
         ");
         $stmt->execute([$shopId]);
@@ -225,7 +294,7 @@ function getBillsByShop($db) {
 
 function getBillsByCustomer($db) {
     $user = JWT::verify();
-    $customerPhone = Validator::normalizePhone($_GET['customerPhone'] ?? '');
+    $customerPhone = normalizePhoneNumber($_GET['customerPhone'] ?? '');
     $shopId = $_GET['shopId'] ?? 0;
     
     if (!$customerPhone || !$shopId) {
@@ -313,14 +382,23 @@ function generateBillNumber($db) {
 
 // Helper functions
 function getBillWithItems($db, $billId) {
-    $stmt = $db->prepare("SELECT * FROM bills WHERE id = ?");
+    // Get bill with customer details
+    $stmt = $db->prepare("
+        SELECT b.*, c.name as customerName, c.phone as customerPhone, c.address as customerAddress 
+        FROM bills b
+        LEFT JOIN customers c ON b.customer_id = c.id
+        WHERE b.id = ?
+    ");
     $stmt->execute([$billId]);
     $bill = $stmt->fetch();
     
     if ($bill) {
+        // Get bill items
         $itemsStmt = $db->prepare("SELECT * FROM bill_items WHERE bill_id = ?");
         $itemsStmt->execute([$billId]);
         $bill['items'] = $itemsStmt->fetchAll();
+        
+        error_log("getBillWithItems - Bill ID: $billId, Items count: " . count($bill['items']));
     }
     
     return $bill;

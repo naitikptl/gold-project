@@ -202,9 +202,6 @@ const Dashboard = () => {
             <div className="alert alert-warning">
               <h4>Shop Setup Required</h4>
               <p>Please set up your shop to access the dashboard and start managing your business.</p>
-              <Link to="/shop-setup" className="btn btn-primary">
-                Set Up Shop
-              </Link>
             </div>
           </div>
         </div>
@@ -426,7 +423,7 @@ const Dashboard = () => {
                           <tr key={bill.id}>
                             <td>
                               <span className="badge bg-primary">
-                                #{bill.billNumber || bill.id.slice(-6)}
+                                #{bill.billNumber || bill.bill_number || String(bill.id).slice(-6)}
                               </span>
                             </td>
                             <td>

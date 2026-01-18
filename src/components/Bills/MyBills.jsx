@@ -33,7 +33,8 @@ const MyBills = () => {
   }, [currentUser, shopId]);
 
   const formatCurrency = (amount) => {
-    return `₹${amount.toLocaleString('en-IN', {
+    const value = parseFloat(amount) || 0;
+    return `₹${value.toLocaleString('en-IN', {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     })}`;
@@ -108,28 +109,28 @@ const MyBills = () => {
                   {bills.map((bill) => (
                     <tr key={bill.id}>
                       <td>
-                        <strong>{bill.billNumber}</strong>
+                        <strong>{bill.billNumber || bill.bill_number}</strong>
                       </td>
-                      <td>{formatDate(bill.date)}</td>
+                      <td>{formatDate(bill.date || bill.bill_date || bill.created_at)}</td>
                       <td>
                         <div>
-                          <strong>{bill.customerName}</strong>
+                          <strong>{bill.customerName || bill.customer_name || 'N/A'}</strong>
                           <br />
-                          <small className="text-muted">{bill.customerPhone}</small>
+                          <small className="text-muted">{bill.customerPhone || bill.customer_phone || ''}</small>
                         </div>
                       </td>
                       <td>
                         <span className="badge bg-info">
-                          {bill.goldItems.length} item{bill.goldItems.length !== 1 ? 's' : ''}
+                          {bill.itemCount || (bill.items || bill.goldItems || []).length} item{((bill.itemCount || (bill.items || bill.goldItems || []).length) !== 1) ? 's' : ''}
                         </span>
                         <br />
                         <small className="text-muted">
-                          {parseFloat(bill.totalWeight || 0).toFixed(2)}g total
+                          {parseFloat(bill.totalWeight || bill.total_weight || 0).toFixed(2)}g total
                         </small>
                       </td>
                       <td>
                         <strong className="text-success">
-                          {formatCurrency(bill.totalPrice)}
+                          {formatCurrency(bill.totalPrice || bill.total_amount || bill.final_amount)}
                         </strong>
                       </td>
                       <td>

@@ -152,9 +152,6 @@ const Customers = () => {
           <div className="alert alert-warning">
             <h4>Shop Setup Required</h4>
             <p>You need to set up your shop first before you can manage customers.</p>
-            <Link to="/shop-setup" className="btn btn-primary">
-              Set Up Shop
-            </Link>
           </div>
         </div>
       </div>

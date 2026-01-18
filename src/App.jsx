@@ -6,7 +6,7 @@ import { ShopProvider } from './contexts/ShopContext';
 // Component imports organized by category
 import { Header, Home, Dashboard } from './components/Common';
 import { ErrorBoundary, DatabaseDebug, ScanQR, OwnerRedirect } from './components/Utils';
-import { ShopSelection, ShopDetails, ShopSetup } from './components/Shop';
+import { ShopDetails } from './components/Shop';
 import { NewBill, MyBills, Receipt } from './components/Bills';
 import { Customers, CustomerHistory } from './components/Customer';
 import { 
@@ -45,69 +45,41 @@ function App() {
                   } />
                 <Route path="/dashboard" element={
                 <PrivateRoute>
-                  <OwnerRedirect>
-                    <Dashboard />
-                  </OwnerRedirect>
+                  <Dashboard />
                 </PrivateRoute>
               } />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<SignUpNew />} />
               <Route path="/employee-login" element={<EmployeeLogin />} />
               <Route path="/employee-register" element={<EmployeeRegister />} />
-              <Route path="/shop-setup" element={
-                <PrivateRoute>
-                  <OwnerRedirect>
-                    <ShopSetup />
-                  </OwnerRedirect>
-                </PrivateRoute>
-              } />
-              <Route path="/shop-selection" element={
-                <PrivateRoute>
-                  <OwnerRedirect>
-                    <ShopSelection />
-                  </OwnerRedirect>
-                </PrivateRoute>
-              } />
               <Route path="/join-shop" element={
                 <PrivateRoute>
-                  <OwnerRedirect>
-                    <JoinShop />
-                  </OwnerRedirect>
+                  <JoinShop />
                 </PrivateRoute>
               } />
               <Route path="/shop-details" element={
                 <PrivateRoute>
-                  <OwnerRedirect>
-                    <ShopDetails />
-                  </OwnerRedirect>
+                  <ShopDetails />
                 </PrivateRoute>
               } />
               <Route path="/new-bill" element={
                 <PrivateRoute>
-                  <OwnerRedirect>
-                    <NewBill />
-                  </OwnerRedirect>
+                  <NewBill />
                 </PrivateRoute>
               } />
               <Route path="/my-bills" element={
                 <PrivateRoute>
-                  <OwnerRedirect>
-                    <MyBills />
-                  </OwnerRedirect>
+                  <MyBills />
                 </PrivateRoute>
               } />
               <Route path="/customers" element={
                 <PrivateRoute>
-                  <OwnerRedirect>
-                    <Customers />
-                  </OwnerRedirect>
+                  <Customers />
                 </PrivateRoute>
               } />
               <Route path="/receipt/:billId" element={
                 <PrivateRoute>
-                  <OwnerRedirect>
-                    <Receipt />
-                  </OwnerRedirect>
+                  <Receipt />
                 </PrivateRoute>
               } />
               <Route path="/customer-history/:phone" element={
@@ -117,16 +89,12 @@ function App() {
               } />
               <Route path="/scan-qr" element={
                 <PrivateRoute>
-                  <OwnerRedirect>
-                    <ScanQR />
-                  </OwnerRedirect>
+                  <ScanQR />
                 </PrivateRoute>
               } />
               <Route path="/debug" element={
                 <PrivateRoute>
-                  <OwnerRedirect>
-                    <DatabaseDebug />
-                  </OwnerRedirect>
+                  <DatabaseDebug />
                 </PrivateRoute>
               } />
               
