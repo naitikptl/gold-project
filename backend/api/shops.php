@@ -789,8 +789,11 @@ function getShopAnalytics($db) {
     $user = JWT::verify();
     $shopId = $_GET['shopId'] ?? 0;
     
+    error_log("getShopAnalytics - START - shopId: $shopId, userId: " . $user['userId']);
+    
     if (!$shopId) {
         Response::error('Shop ID is required');
+        return;
     }
     
     try {
@@ -802,61 +805,93 @@ function getShopAnalytics($db) {
         $stmt->execute([$shopId, $user['userId']]);
         
         if (!$stmt->fetch()) {
+            error_log("getShopAnalytics - Access denied for shopId: $shopId");
             Response::error('Access denied or shop not found');
+            return;
         }
         
         // Get basic shop analytics
         $analytics = [];
         
         // Total bills count
-        $stmt = $db->prepare("SELECT COUNT(*) as total_bills FROM bills WHERE shop_id = ?");
+        $stmt = $db->prepare("SELECT COUNT(*) as count FROM bills WHERE shop_id = ?");
         $stmt->execute([$shopId]);
-        $analytics['total_bills'] = $stmt->fetchColumn();
+        $totalBills = $stmt->fetchColumn();
+        error_log("getShopAnalytics - Total bills: $totalBills");
         
-        // Total customers count
-        $stmt = $db->prepare("SELECT COUNT(DISTINCT customer_id) as total_customers FROM bills WHERE shop_id = ?");
+        // Total customers count (using customers table)
+        $stmt = $db->prepare("SELECT COUNT(*) as count FROM customers WHERE shop_id = ?");
         $stmt->execute([$shopId]);
-        $analytics['total_customers'] = $stmt->fetchColumn();
+        $totalCustomers = $stmt->fetchColumn();
+        error_log("getShopAnalytics - Total customers: $totalCustomers");
         
         // Total revenue
-        $stmt = $db->prepare("SELECT COALESCE(SUM(total_amount), 0) as total_revenue FROM bills WHERE shop_id = ?");
+        $stmt = $db->prepare("SELECT COALESCE(SUM(total_amount), 0) as revenue FROM bills WHERE shop_id = ?");
         $stmt->execute([$shopId]);
-        $analytics['total_revenue'] = $stmt->fetchColumn();
+        $totalRevenue = $stmt->fetchColumn();
+        error_log("getShopAnalytics - Total revenue: $totalRevenue");
         
         // Total gold weight sold
         $stmt = $db->prepare("
-            SELECT COALESCE(SUM(bi.net_weight), 0) as total_weight 
+            SELECT COALESCE(SUM(bi.gross_weight), 0) as weight 
             FROM bill_items bi 
             JOIN bills b ON bi.bill_id = b.id 
             WHERE b.shop_id = ?
         ");
         $stmt->execute([$shopId]);
-        $analytics['total_gold_weight'] = $stmt->fetchColumn();
+        $totalWeight = $stmt->fetchColumn();
+        error_log("getShopAnalytics - Total weight: $totalWeight");
         
-        // Recent bills (last 7 days)
+        // Get recent bills (last 10)
         $stmt = $db->prepare("
-            SELECT COUNT(*) as recent_bills 
-            FROM bills 
-            WHERE shop_id = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+            SELECT b.*, c.name as customerName, c.phone as customerPhone
+            FROM bills b
+            LEFT JOIN customers c ON b.customer_id = c.id
+            WHERE b.shop_id = ?
+            ORDER BY b.created_at DESC
+            LIMIT 10
         ");
         $stmt->execute([$shopId]);
-        $analytics['recent_bills'] = $stmt->fetchColumn();
+        $bills = $stmt->fetchAll();
         
-        // Monthly revenue (current month)
-        $stmt = $db->prepare("
-            SELECT COALESCE(SUM(total_amount), 0) as monthly_revenue 
-            FROM bills 
-            WHERE shop_id = ? 
-            AND MONTH(created_at) = MONTH(NOW()) 
-            AND YEAR(created_at) = YEAR(NOW())
-        ");
-        $stmt->execute([$shopId]);
-        $analytics['monthly_revenue'] = $stmt->fetchColumn();
+        // Format recent bills for frontend
+        $recentBills = [];
+        foreach ($bills as $bill) {
+            $recentBills[] = [
+                'id' => $bill['id'],
+                'billNumber' => $bill['bill_number'],
+                'customerName' => $bill['customerName'] ?? 'N/A',
+                'customerPhone' => $bill['customerPhone'] ?? '',
+                'totalPrice' => floatval($bill['total_amount'] ?? 0),
+                'totalAmount' => floatval($bill['total_amount'] ?? 0),
+                'date' => $bill['created_at'],
+                'createdAt' => $bill['created_at'],
+                'billDate' => $bill['bill_date']
+            ];
+        }
         
-        Response::success($analytics, 'Shop analytics retrieved successfully');
+        error_log("getShopAnalytics - Recent bills count: " . count($recentBills));
+        
+        // Format response with camelCase keys
+        $response = [
+            'totalBills' => intval($totalBills),
+            'totalCustomers' => intval($totalCustomers),
+            'totalRevenue' => floatval($totalRevenue),
+            'totalWeight' => floatval($totalWeight),
+            'recentBills' => $recentBills,
+            'topCustomers' => []
+        ];
+        
+        error_log("getShopAnalytics - SUCCESS - Returning analytics: " . json_encode($response));
+        
+        Response::success($response, 'Shop analytics retrieved successfully');
         
     } catch (PDOException $e) {
-        Response::error('Failed to get shop analytics', 500, $e->getMessage());
+        error_log("getShopAnalytics - PDO Error: " . $e->getMessage());
+        Response::error('Failed to get shop analytics: ' . $e->getMessage(), 500);
+    } catch (Exception $e) {
+        error_log("getShopAnalytics - Exception: " . $e->getMessage());
+        Response::error('Failed to get shop analytics: ' . $e->getMessage(), 500);
     }
 }
 

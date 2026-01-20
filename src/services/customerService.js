@@ -222,6 +222,21 @@ export const getCustomersByUser = async (userId) => {
   }
 };
 
+// Recalculate all customer stats for a shop
+export const recalculateCustomerStats = async (shopId) => {
+  try {
+    console.log('Recalculating customer stats for shop:', shopId);
+    const result = await apiRequest(`/api/customers?endpoint=recalculate-stats&shopId=${shopId}`, {
+      method: 'POST'
+    });
+    console.log('Stats recalculated successfully:', result);
+    return result;
+  } catch (error) {
+    console.error('Error recalculating customer stats:', error);
+    throw error;
+  }
+};
+
 // Export all functions as a service object
 export const customerService = {
   normalizePhoneNumber,
@@ -235,7 +250,8 @@ export const customerService = {
   getAllCustomers,
   createCustomer,
   updateCustomer,
-  getCustomersByUser
+  getCustomersByUser,
+  recalculateCustomerStats
 };
 
 export default customerService;

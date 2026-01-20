@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAdmin } from '../../contexts/AdminContext';
 import { useShop } from '../../contexts/ShopContext';
-import { getBillsByShop } from '../../services/billService';
-import { getAllCustomers } from '../../services/customerService';
+import { getBillsByShop, getBillsByCustomer } from '../../services/billService';
+import { getAllCustomers, recalculateCustomerStats } from '../../services/customerService';
 import { getShopEmployees } from '../../services/shopService';
 import apiRequest from '../../services/apiConfig';
 import AdminGoldRates from './AdminGoldRates';
@@ -40,7 +40,10 @@ const AdminDashboard = () => {
   const [billsLoading, setBillsLoading] = useState(false);
   const [customersLoading, setCustomersLoading] = useState(false);
   const [employeesLoading, setEmployeesLoading] = useState(false);
+  const [recalculatingStats, setRecalculatingStats] = useState(false);
   const [expandedCustomers, setExpandedCustomers] = useState(new Set());
+  const [customerBills, setCustomerBills] = useState({});
+  const [loadingCustomerBills, setLoadingCustomerBills] = useState({});
   const [showPermissionModal, setShowPermissionModal] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [confirmModalData, setConfirmModalData] = useState({
@@ -389,15 +392,16 @@ const AdminDashboard = () => {
 
   // Load all bills for the shop
   const loadAllBills = async () => {
-    if (!shopId) {
+    const currentShopId = shopId || shopOwnerData?.id;
+    if (!currentShopId) {
       console.log('No shopId available for loading bills');
       return;
     }
     
     setBillsLoading(true);
     try {
-      console.log('Loading bills for shopId:', shopId);
-      const bills = await getBillsByShop(shopId);
+      console.log('Loading bills for shopId:', currentShopId);
+      const bills = await getBillsByShop(currentShopId);
       // Sort bills by date (newest first)
       bills.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       setAllBills(bills);
@@ -411,14 +415,15 @@ const AdminDashboard = () => {
 
   // Load all customers for the shop
   const loadAllCustomers = async () => {
-    if (!shopId) {
+    const currentShopId = shopId || shopOwnerData?.id;
+    if (!currentShopId) {
       console.log('No shopId available for loading customers');
       return;
     }
     
     setCustomersLoading(true);
     try {
-      const customers = await getAllCustomers(shopId);
+      const customers = await getAllCustomers(currentShopId);
       // Sort customers by latest purchase date
       customers.sort((a, b) => new Date(b.lastPurchaseDate || 0) - new Date(a.lastPurchaseDate || 0));
       setAllCustomers(customers);
@@ -456,15 +461,66 @@ const AdminDashboard = () => {
     }
   };
 
-  // Toggle customer expansion
-  const toggleCustomerExpansion = (customerPhone) => {
+  // Recalculate customer stats
+  const handleRecalculateStats = async () => {
+    const currentShopId = shopId || shopOwnerData?.id;
+    if (!currentShopId) {
+      alert('Shop ID not found');
+      return;
+    }
+
+    if (!window.confirm('This will recalculate purchase statistics for all customers based on their bills. Continue?')) {
+      return;
+    }
+
+    setRecalculatingStats(true);
+    try {
+      const result = await recalculateCustomerStats(currentShopId);
+      alert(`Successfully recalculated stats for ${result.recalculated} customers!`);
+      // Reload customers to show updated data
+      await loadAllCustomers();
+    } catch (error) {
+      console.error('Error recalculating stats:', error);
+      alert('Failed to recalculate customer stats. Please try again.');
+    } finally {
+      setRecalculatingStats(false);
+    }
+  };
+
+  // Toggle customer expansion and fetch bills
+  const toggleCustomerExpansion = async (customerPhone) => {
+    const currentShopId = shopId || shopOwnerData?.id;
+    
+    console.log('toggleCustomerExpansion called with:', { customerPhone, currentShopId });
+    
     setExpandedCustomers(prev => {
       const newSet = new Set(prev);
+      const isExpanding = !newSet.has(customerPhone);
+      
       if (newSet.has(customerPhone)) {
         newSet.delete(customerPhone);
       } else {
         newSet.add(customerPhone);
+        
+        // Fetch bills if not already loaded
+        if (isExpanding && !customerBills[customerPhone] && currentShopId) {
+          console.log('Fetching bills for customer:', customerPhone);
+          setLoadingCustomerBills(prev => ({ ...prev, [customerPhone]: true }));
+          
+          getBillsByCustomer(customerPhone, currentShopId)
+            .then(bills => {
+              console.log('Bills fetched for customer:', customerPhone, bills);
+              setCustomerBills(prev => ({ ...prev, [customerPhone]: bills }));
+              setLoadingCustomerBills(prev => ({ ...prev, [customerPhone]: false }));
+            })
+            .catch(error => {
+              console.error('Error loading customer bills:', error);
+              setCustomerBills(prev => ({ ...prev, [customerPhone]: [] }));
+              setLoadingCustomerBills(prev => ({ ...prev, [customerPhone]: false }));
+            });
+        }
       }
+      
       return newSet;
     });
   };
@@ -1259,27 +1315,29 @@ const AdminDashboard = () => {
                           </thead>
                           <tbody>
                             {allBills.map((bill, index) => {
-                              // Handle different date formats
+                              // Handle different date formats (both camelCase and snake_case)
                               let billDate;
-                              if (bill.createdAt) {
-                                billDate = bill.createdAt.toDate ? bill.createdAt.toDate() : new Date(bill.createdAt);
+                              const dateValue = bill.createdAt || bill.created_at;
+                              if (dateValue) {
+                                billDate = dateValue.toDate ? dateValue.toDate() : new Date(dateValue);
                               } else {
                                 billDate = new Date();
                               }
                               
-                              // Handle total amount - check multiple possible property names
-                              const totalAmount = bill.totalPrice || bill.totalAmount || bill.total || 0;
+                              // Handle total amount - check multiple possible property names (both camelCase and snake_case)
+                              const totalAmount = bill.totalPrice || bill.totalAmount || bill.total || 
+                                                 bill.total_amount || bill.final_amount || 0;
                               
                               return (
                               <tr key={bill.id || index}>
                                 <td>
-                                  <strong className="text-primary">#{bill.billNumber || `BILL-${index + 1}`}</strong>
+                                  <strong className="text-primary">#{bill.billNumber || bill.bill_number || `BILL-${index + 1}`}</strong>
                                 </td>
-                                <td>{bill.customerName || bill.customer?.name || 'N/A'}</td>
-                                <td>{bill.customerPhone || bill.customer?.phone || 'N/A'}</td>
+                                <td>{bill.customerName || bill.customer_name || bill.customer?.name || 'N/A'}</td>
+                                <td>{bill.customerPhone || bill.customer_phone || bill.customer?.phone || 'N/A'}</td>
                                 <td>
                                   <span className="badge bg-info">
-                                    {(bill.items?.length || bill.goldItems?.length || 0)} items
+                                    {(bill.items?.length || bill.goldItems?.length || bill.itemCount || 0)} items
                                   </span>
                                 </td>
                                 <td>
@@ -1299,7 +1357,7 @@ const AdminDashboard = () => {
                                 </td>
                                 <td>
                                   <span className="badge bg-secondary">
-                                    {bill.employeeName || bill.createdBy || 'Owner'}
+                                    {bill.employeeName || bill.employee_name || bill.created_by_name || bill.createdBy || 'Owner'}
                                   </span>
                                 </td>
                                 <td>
@@ -1345,18 +1403,38 @@ const AdminDashboard = () => {
                     <h5 className="mb-0">
                       <i className="fas fa-address-book me-2"></i>All Customers
                     </h5>
-                    <button 
-                      className="btn btn-primary btn-sm"
-                      onClick={loadAllCustomers}
-                      disabled={customersLoading}
-                    >
-                      {customersLoading ? (
-                        <i className="fas fa-spinner fa-spin me-1"></i>
-                      ) : (
-                        <i className="fas fa-sync me-1"></i>
-                      )}
-                      Refresh
-                    </button>
+                    <div>
+                      <button 
+                        className="btn btn-warning btn-sm me-2"
+                        onClick={handleRecalculateStats}
+                        disabled={recalculatingStats || customersLoading}
+                        title="Recalculate purchase statistics for all customers"
+                      >
+                        {recalculatingStats ? (
+                          <>
+                            <i className="fas fa-spinner fa-spin me-1"></i>
+                            Calculating...
+                          </>
+                        ) : (
+                          <>
+                            <i className="fas fa-calculator me-1"></i>
+                            Recalculate Stats
+                          </>
+                        )}
+                      </button>
+                      <button 
+                        className="btn btn-primary btn-sm"
+                        onClick={loadAllCustomers}
+                        disabled={customersLoading || recalculatingStats}
+                      >
+                        {customersLoading ? (
+                          <i className="fas fa-spinner fa-spin me-1"></i>
+                        ) : (
+                          <i className="fas fa-sync me-1"></i>
+                        )}
+                        Refresh
+                      </button>
+                    </div>
                   </div>
                   <div className="card-body">
                     {customersLoading ? (
@@ -1383,15 +1461,17 @@ const AdminDashboard = () => {
                           </thead>
                           <tbody>
                             {allCustomers.map((customer, index) => {
-                              // Handle different date formats for last purchase
+                              // Handle different date formats for last purchase (both camelCase and snake_case)
                               let lastPurchaseDate = null;
-                              if (customer.lastPurchaseDate) {
-                                lastPurchaseDate = customer.lastPurchaseDate.toDate ? 
-                                  customer.lastPurchaseDate.toDate() : 
-                                  new Date(customer.lastPurchaseDate);
+                              const dateValue = customer.lastPurchaseDate || customer.last_purchase_date;
+                              if (dateValue) {
+                                lastPurchaseDate = dateValue.toDate ? 
+                                  dateValue.toDate() : 
+                                  new Date(dateValue);
                               }
                               
-                              const customerPhone = customer.phone || customer.phoneNumber;
+                              const customerPhone = customer.phone || customer.phoneNumber || customer.phone_number;
+                              const customerName = customer.name || customer.full_name || 'N/A';
                               const isExpanded = expandedCustomers.has(customerPhone);
                               
                               return (
@@ -1414,7 +1494,7 @@ const AdminDashboard = () => {
                                       >
                                         <strong className="text-primary">
                                           <i className="fas fa-user me-1"></i>
-                                          {customer.name || 'N/A'}
+                                          {customerName}
                                         </strong>
                                       </Link>
                                     </td>
@@ -1423,18 +1503,18 @@ const AdminDashboard = () => {
                                     </td>
                                     <td>
                                       <span className="badge bg-info">
-                                        {customer.totalPurchases || customer.purchaseCount || 0} bills
+                                        {customer.totalPurchases || customer.total_purchases || customer.purchaseCount || customer.visit_count || 0} bills
                                       </span>
                                     </td>
                                     <td>
                                       <strong className="text-success">
-                                        {formatCurrency(customer.totalAmount || customer.totalSpent || 0)}
+                                        {formatCurrency(customer.totalAmount || customer.total_purchases || customer.totalSpent || customer.total_spent || 0)}
                                       </strong>
                                     </td>
                                     <td>
                                       <span className="text-warning">
                                         <i className="fas fa-weight-hanging me-1"></i>
-                                        {parseFloat(customer.totalWeight || customer.totalGoldWeight || 0).toFixed(2)}g
+                                        {parseFloat(customer.totalWeight || customer.total_weight_grams || customer.totalGoldWeight || customer.total_gold_weight || 0).toFixed(2)}g
                                       </span>
                                     </td>
                                     <td>
@@ -1478,10 +1558,17 @@ const AdminDashboard = () => {
                                         <div className="p-3">
                                           <h6 className="text-primary mb-3">
                                             <i className="fas fa-receipt me-2"></i>
-                                            Bill History for {customer.name}
+                                            Bill History for {customerName}
                                           </h6>
                                           
-                                          {customer.bills && customer.bills.length > 0 ? (
+                                          {loadingCustomerBills[customerPhone] ? (
+                                            <div className="text-center py-3">
+                                              <div className="spinner-border spinner-border-sm text-primary" role="status">
+                                                <span className="visually-hidden">Loading...</span>
+                                              </div>
+                                              <p className="mt-2 mb-0 text-muted">Loading bills...</p>
+                                            </div>
+                                          ) : customerBills[customerPhone] && customerBills[customerPhone].length > 0 ? (
                                             <div className="table-responsive">
                                               <table className="table table-sm table-striped">
                                                 <thead className="table-dark">
@@ -1496,22 +1583,31 @@ const AdminDashboard = () => {
                                                   </tr>
                                                 </thead>
                                                 <tbody>
-                                                  {customer.bills.map((bill, billIndex) => {
+                                                  {customerBills[customerPhone].map((bill, billIndex) => {
+                                                    // Handle date formats
+                                                    let billDate;
+                                                    const dateValue = bill.createdAt || bill.created_at || bill.bill_date;
+                                                    if (dateValue) {
+                                                      billDate = dateValue.toDate ? dateValue.toDate() : new Date(dateValue);
+                                                    } else {
+                                                      billDate = new Date();
+                                                    }
+                                                    
                                                     const billWeight = (bill.items || bill.goldItems || []).reduce((sum, item) => {
-                                                      return sum + (parseFloat(item.weight) || 0);
+                                                      return sum + (parseFloat(item.weight || item.gross_weight || item.weight_grams) || 0);
                                                     }, 0);
                                                     
                                                     return (
                                                       <tr key={bill.id || billIndex}>
                                                         <td>
-                                                          <strong className="text-primary">#{bill.billNumber || `BILL-${billIndex + 1}`}</strong>
+                                                          <strong className="text-primary">#{bill.billNumber || bill.bill_number || `BILL-${billIndex + 1}`}</strong>
                                                         </td>
                                                         <td>
                                                           <div>
-                                                            {bill.createdAt.toLocaleDateString('en-IN')}
+                                                            {billDate.toLocaleDateString('en-IN')}
                                                             <br />
                                                             <small className="text-muted">
-                                                              {bill.createdAt.toLocaleTimeString('en-IN')}
+                                                              {billDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
                                                             </small>
                                                           </div>
                                                         </td>
@@ -1522,7 +1618,7 @@ const AdminDashboard = () => {
                                                           <div className="mt-1">
                                                             {(bill.items || bill.goldItems || []).map((item, itemIndex) => (
                                                               <small key={itemIndex} className="d-block text-muted">
-                                                                {item.itemName || 'Item'} ({item.purity})
+                                                                {item.itemName || item.item_name || 'Item'} ({item.purity || item.gold_type})
                                                               </small>
                                                             ))}
                                                           </div>
@@ -1535,12 +1631,12 @@ const AdminDashboard = () => {
                                                         </td>
                                                         <td>
                                                           <strong className="text-success">
-                                                            {formatCurrency(bill.totalPrice || bill.totalAmount || bill.total || 0)}
+                                                            {formatCurrency(bill.totalPrice || bill.totalAmount || bill.total || bill.total_amount || bill.final_amount || 0)}
                                                           </strong>
                                                         </td>
                                                         <td>
                                                           <span className="badge bg-info">
-                                                            {bill.employeeName || bill.createdBy || 'Owner'}
+                                                            {bill.employeeName || bill.employee_name || bill.created_by_name || bill.createdBy || 'Owner'}
                                                           </span>
                                                         </td>
                                                         <td>

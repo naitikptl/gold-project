@@ -96,6 +96,12 @@ switch ($endpoint) {
         }
         break;
     
+    case 'recalculate-stats':
+        if ($method === 'POST') {
+            recalculateAllStats($db);
+        }
+        break;
+    
     default:
         Response::notFound('Endpoint not found');
 }
@@ -137,6 +143,7 @@ function createCustomer($db) {
         
         if ($stmt->rowCount() > 0) {
             Response::error('Customer already exists with this phone number');
+            return;
         }
         
         // Create new customer
@@ -184,7 +191,7 @@ function searchCustomers($db) {
             FROM customers c 
             LEFT JOIN customer_stats cs ON c.id = cs.customer_id 
             WHERE c.shop_id = ? 
-            AND (c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ?) 
+            AND (c.full_name LIKE ? OR c.phone_number LIKE ? OR c.email LIKE ?) 
             ORDER BY c.last_visit DESC
         ");
         
@@ -208,7 +215,9 @@ function getCustomerByPhone($db) {
         error_log("getCustomerByPhone - ShopId: $shopId, Phone: $phoneNumber");
         
         if (!$shopId || !$phoneNumber) {
+            error_log("getCustomerByPhone - Missing required parameters");
             Response::error('Shop ID and phone number are required');
+            return;
         }
         
         $stmt = $db->prepare("
@@ -229,15 +238,15 @@ function getCustomerByPhone($db) {
             return;
         }
         
-        error_log("getCustomerByPhone - Customer found: " . $customer['name']);
+        error_log("getCustomerByPhone - Customer found: " . ($customer['name'] ?? 'N/A'));
         Response::success($customer, 'Customer found');
         
     } catch (PDOException $e) {
         error_log("getCustomerByPhone - PDO Error: " . $e->getMessage());
-        Response::error('Failed to get customer', 500, $e->getMessage());
+        Response::error('Failed to get customer: ' . $e->getMessage(), 500);
     } catch (Exception $e) {
         error_log("getCustomerByPhone - Exception: " . $e->getMessage());
-        Response::error('Failed to get customer', 500, $e->getMessage());
+        Response::error('Failed to get customer: ' . $e->getMessage(), 500);
     }
 }
 
@@ -266,7 +275,7 @@ function getCustomersByShop($db) {
     try {
         // Use direct integer values in LIMIT/OFFSET instead of binding
         $stmt = $db->prepare("
-            SELECT c.*, cs.total_purchases, cs.visit_count, cs.last_purchase_date 
+            SELECT c.*, cs.total_purchases, cs.total_weight_grams, cs.visit_count, cs.last_purchase_date 
             FROM customers c 
             LEFT JOIN customer_stats cs ON c.id = cs.customer_id 
             WHERE c.shop_id = ? 
@@ -443,6 +452,55 @@ function updateCustomer($db) {
         
     } catch (PDOException $e) {
         Response::error('Failed to update customer', 500, $e->getMessage());
+    }
+}
+
+function recalculateAllStats($db) {
+    $user = JWT::verify();
+    $shopId = $_GET['shopId'] ?? 0;
+    
+    if (!$shopId) {
+        Response::error('Shop ID is required');
+    }
+    
+    try {
+        error_log("Recalculating stats for shop: $shopId");
+        
+        // Delete existing stats for this shop
+        $stmt = $db->prepare("DELETE FROM customer_stats WHERE shop_id = ?");
+        $stmt->execute([$shopId]);
+        error_log("Deleted existing stats");
+        
+        // Recalculate stats from bills
+        $stmt = $db->prepare("
+            INSERT INTO customer_stats (customer_id, shop_id, total_purchases, total_weight_grams, visit_count, last_purchase_date)
+            SELECT 
+                c.id as customer_id,
+                c.shop_id,
+                COALESCE(SUM(b.total_amount), 0) as total_purchases,
+                COALESCE(SUM(bi.gross_weight), 0) as total_weight_grams,
+                COUNT(DISTINCT b.id) as visit_count,
+                MAX(b.bill_date) as last_purchase_date
+            FROM customers c
+            LEFT JOIN bills b ON c.id = b.customer_id AND c.shop_id = b.shop_id
+            LEFT JOIN bill_items bi ON b.id = bi.bill_id
+            WHERE c.shop_id = ?
+            GROUP BY c.id, c.shop_id
+        ");
+        
+        $stmt->execute([$shopId]);
+        $affected = $stmt->rowCount();
+        
+        error_log("Recalculated stats for $affected customers");
+        
+        Response::success([
+            'recalculated' => $affected,
+            'shopId' => $shopId
+        ], "Successfully recalculated stats for $affected customers");
+        
+    } catch (PDOException $e) {
+        error_log("Error recalculating stats: " . $e->getMessage());
+        Response::error('Failed to recalculate stats', 500, $e->getMessage());
     }
 }
 ?>

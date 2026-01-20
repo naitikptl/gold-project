@@ -208,11 +208,16 @@ function createBill($db) {
         
         error_log("Bill items inserted successfully");
         
-        // Create/update customer - Skip this, customer is already created
-        // createOrUpdateCustomer($db, $customerPhone, $customerName, $customerEmail, $customerAddress, $shopId, $user['userId']);
+        // Calculate total weight from items
+        $totalWeight = 0;
+        foreach ($items as $item) {
+            $totalWeight += floatval($item['weight'] ?? 0);
+        }
         
-        // Update customer stats - Skip for now
-        // updateCustomerStats($db, $customerPhone, $shopId, $finalAmount, array_sum(array_column($items, 'weight')));
+        // Update customer stats
+        updateCustomerStats($db, $customerPhone, $shopId, $totalAmount, $totalWeight);
+        
+        error_log("Customer stats updated successfully");
         
         $db->commit();
         
@@ -293,30 +298,87 @@ function getBillsByShop($db) {
 }
 
 function getBillsByCustomer($db) {
-    $user = JWT::verify();
-    $customerPhone = normalizePhoneNumber($_GET['customerPhone'] ?? '');
-    $shopId = $_GET['shopId'] ?? 0;
-    
-    if (!$customerPhone || !$shopId) {
-        Response::error('Customer phone and shop ID are required');
-    }
-    
     try {
+        $user = JWT::verify();
+        $customerPhone = normalizePhoneNumber($_GET['customerPhone'] ?? '');
+        $shopId = $_GET['shopId'] ?? 0;
+        
+        error_log("getBillsByCustomer - START - customerPhone: $customerPhone, shopId: $shopId");
+        
+        if (!$customerPhone || !$shopId) {
+            error_log("getBillsByCustomer - Missing required parameters");
+            Response::error('Customer phone and shop ID are required');
+            return;
+        }
+        
+        // First get customer ID from phone
+        $stmt = $db->prepare("SELECT id FROM customers WHERE phone = ? AND shop_id = ?");
+        $stmt->execute([$customerPhone, $shopId]);
+        $customer = $stmt->fetch();
+        
+        error_log("getBillsByCustomer - Customer lookup result: " . ($customer ? "Found ID: " . $customer['id'] : "Not found"));
+        
+        if (!$customer) {
+            error_log("getBillsByCustomer - No customer found, returning empty array");
+            Response::success([], 'No bills found for this customer');
+            return;
+        }
+        
+        $customerId = $customer['id'];
+        
+        // Get bills for this customer
         $stmt = $db->prepare("
             SELECT b.*, u.full_name as created_by_name 
             FROM bills b 
             LEFT JOIN users u ON b.created_by = u.id 
-            WHERE b.customer_phone = ? AND b.shop_id = ? 
+            WHERE b.customer_id = ? AND b.shop_id = ? 
             ORDER BY b.created_at DESC
         ");
-        $stmt->execute([$customerPhone, $shopId]);
+        $stmt->execute([$customerId, $shopId]);
         
         $bills = $stmt->fetchAll();
         
-        Response::success($bills, 'Customer bills retrieved successfully');
+        error_log("getBillsByCustomer - Found " . count($bills) . " bills");
+        
+        // Add items to each bill
+        $billsWithItems = [];
+        foreach ($bills as $bill) {
+            $itemsStmt = $db->prepare("SELECT * FROM bill_items WHERE bill_id = ?");
+            $itemsStmt->execute([$bill['id']]);
+            $items = $itemsStmt->fetchAll();
+            
+            error_log("getBillsByCustomer - Bill ID " . $bill['id'] . " has " . count($items) . " items");
+            
+            // Format items for frontend
+            $formattedItems = [];
+            foreach ($items as $item) {
+                $formattedItems[] = [
+                    'itemName' => $item['item_name'] ?? '',
+                    'purity' => $item['purity'] ?? '22K',
+                    'weight' => floatval($item['gross_weight'] ?? 0),
+                    'grossWeight' => floatval($item['gross_weight'] ?? 0),
+                    'netWeight' => floatval($item['net_weight'] ?? 0),
+                    'pricePerGram' => floatval($item['rate_per_gram'] ?? 0),
+                    'makingCharges' => floatval($item['making_charges'] ?? 0),
+                    'total' => floatval($item['total_amount'] ?? 0)
+                ];
+            }
+            $bill['items'] = $formattedItems;
+            $billsWithItems[] = $bill;
+        }
+        
+        error_log("getBillsByCustomer - SUCCESS - Returning " . count($billsWithItems) . " bills with items");
+        
+        Response::success($billsWithItems, 'Customer bills retrieved successfully');
         
     } catch (PDOException $e) {
-        Response::error('Failed to get customer bills', 500, $e->getMessage());
+        error_log("getBillsByCustomer - PDO Error: " . $e->getMessage());
+        error_log("getBillsByCustomer - Stack trace: " . $e->getTraceAsString());
+        Response::error('Failed to get customer bills: ' . $e->getMessage(), 500);
+    } catch (Exception $e) {
+        error_log("getBillsByCustomer - Exception: " . $e->getMessage());
+        error_log("getBillsByCustomer - Stack trace: " . $e->getTraceAsString());
+        Response::error('Failed to get customer bills: ' . $e->getMessage(), 500);
     }
 }
 
@@ -468,7 +530,7 @@ function createOrUpdateCustomer($db, $phone, $name, $email, $address, $shopId, $
 }
 
 function updateCustomerStats($db, $phone, $shopId, $amount, $weight) {
-    $stmt = $db->prepare("SELECT id FROM customers WHERE phone_number = ? AND shop_id = ?");
+    $stmt = $db->prepare("SELECT id FROM customers WHERE phone = ? AND shop_id = ?");
     $stmt->execute([$phone, $shopId]);
     $customer = $stmt->fetch();
     
