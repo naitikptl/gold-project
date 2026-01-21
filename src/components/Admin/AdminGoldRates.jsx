@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useShop } from '../../contexts/ShopContext';
 import { useAdmin } from '../../contexts/AdminContext';
-import { getGoldRatesForShop, updateGoldRates, getGoldRateHistory } from '../../services/goldRateService';
+import { getGoldRatesForShop, updateGoldRates, getGoldRateChanges } from '../../services/goldRateService';
 
 const AdminGoldRates = () => {
   const { currentUser } = useAuth();
@@ -72,7 +72,7 @@ const AdminGoldRates = () => {
 
   const fetchHistory = async () => {
     try {
-      const historyData = await getGoldRateHistory(effectiveShopId, 30);
+      const historyData = await getGoldRateChanges(effectiveShopId, 50);
       setHistory(historyData);
     } catch (err) {
       console.error('Error fetching history:', err);
@@ -352,14 +352,15 @@ const AdminGoldRates = () => {
           <div className="mt-4">
             <h6 className="text-primary mb-3">
               <i className="fas fa-history me-2"></i>
-              Rate History (Last 30 Days)
+              All Rate Changes History
             </h6>
             {history.length > 0 ? (
               <div className="table-responsive">
                 <table className="table table-striped table-hover">
                   <thead className="table-light">
                     <tr>
-                      <th>Date</th>
+                      <th>Date & Time</th>
+                      <th>Change Type</th>
                       <th>24K</th>
                       <th>22K</th>
                       <th>18K</th>
@@ -368,14 +369,52 @@ const AdminGoldRates = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {history.map((rate, index) => (
+                    {history.map((change, index) => (
                       <tr key={index}>
-                        <td>{new Date(rate.rate_date).toLocaleDateString('en-IN')}</td>
-                        <td>₹{rate.rate_24k.toLocaleString('en-IN')}</td>
-                        <td>₹{rate.rate_22k.toLocaleString('en-IN')}</td>
-                        <td>₹{rate.rate_18k.toLocaleString('en-IN')}</td>
-                        <td>₹{rate.rate_14k.toLocaleString('en-IN')}</td>
-                        <td>{rate.updated_by_name || 'Unknown'}</td>
+                        <td>
+                          <div className="small">
+                            <div>{new Date(change.changedAt).toLocaleDateString('en-IN')}</div>
+                            <div className="text-muted">{new Date(change.changedAt).toLocaleTimeString('en-IN')}</div>
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`badge ${change.changeType === 'created' ? 'bg-success' : 'bg-info'}`}>
+                            {change.changeType === 'created' ? 'Created' : 'Updated'}
+                          </span>
+                        </td>
+                        <td>
+                          <div>₹{change.rates['24K'].toLocaleString('en-IN')}</div>
+                          {change.previousRates && (
+                            <div className="small text-muted">
+                              (was ₹{change.previousRates['24K'].toLocaleString('en-IN')})
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <div>₹{change.rates['22K'].toLocaleString('en-IN')}</div>
+                          {change.previousRates && (
+                            <div className="small text-muted">
+                              (was ₹{change.previousRates['22K'].toLocaleString('en-IN')})
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <div>₹{change.rates['18K'].toLocaleString('en-IN')}</div>
+                          {change.previousRates && (
+                            <div className="small text-muted">
+                              (was ₹{change.previousRates['18K'].toLocaleString('en-IN')})
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <div>₹{change.rates['14K'].toLocaleString('en-IN')}</div>
+                          {change.previousRates && (
+                            <div className="small text-muted">
+                              (was ₹{change.previousRates['14K'].toLocaleString('en-IN')})
+                            </div>
+                          )}
+                        </td>
+                        <td>{change.updatedBy || 'Unknown'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -384,7 +423,7 @@ const AdminGoldRates = () => {
             ) : (
               <div className="alert alert-info">
                 <i className="fas fa-info-circle me-2"></i>
-                No rate history available yet.
+                No rate history available yet. Changes will appear here after you update rates.
               </div>
             )}
           </div>

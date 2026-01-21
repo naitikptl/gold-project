@@ -78,10 +78,10 @@ export const AdminProvider = ({ children }) => {
   const registerShopOwner = async (ownerData) => {
     try {
       setError('');
-      const { email, password, shopName, ownerName, phone, address } = ownerData;
+      const { email, password, shopName, ownerName, phone, address, gstNumber } = ownerData;
       
       console.log('Starting shop owner registration...');
-      console.log('Owner data:', { email, shopName, ownerName, phone });
+      console.log('Owner data:', { email, shopName, ownerName, phone, gstNumber });
       
       // Create user account with shop owner role
       const result = await authService.register({
@@ -100,7 +100,8 @@ export const AdminProvider = ({ children }) => {
           shopName,
           shopAddress: address,
           shopPhone: phone,
-          shopEmail: email
+          shopEmail: email,
+          gstNumber
         });
         
         const shopData = await shopService.createShop({
@@ -108,6 +109,7 @@ export const AdminProvider = ({ children }) => {
           shopAddress: address,
           shopPhone: phone,
           shopEmail: email,
+          gstNumber: gstNumber,
           ownerId: result.user.id
         });
         

@@ -10,7 +10,8 @@ const AdminRegister = () => {
     password: '',
     confirmPassword: '',
     phone: '',
-    address: ''
+    address: '',
+    gstNumber: ''
   });
   const [loading, setLoading] = useState(false);
   const [localError, setLocalError] = useState('');
@@ -222,6 +223,25 @@ const AdminRegister = () => {
                       placeholder="Enter 10-digit mobile number (e.g., 9876543210)"
                       disabled={loading}
                     />
+                  </div>
+
+                  <div className="mb-3">
+                    <label htmlFor="gstNumber" className="form-label fw-semibold">
+                      <i className="fas fa-file-invoice me-2"></i>GST Number
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      id="gstNumber"
+                      name="gstNumber"
+                      value={formData.gstNumber}
+                      onChange={handleChange}
+                      placeholder="Enter 15-digit GST number (e.g., 22AAAAA0000A1Z5)"
+                      maxLength="15"
+                      disabled={loading}
+                      style={{ textTransform: 'uppercase' }}
+                    />
+                    <small className="text-muted">Optional - Enter your shop's GST number if registered</small>
                   </div>
 
                   <div className="mb-4">

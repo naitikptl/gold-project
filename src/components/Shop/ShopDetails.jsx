@@ -95,12 +95,12 @@ const ShopDetails = () => {
                     {shop.address || 'N/A'}
                   </p>
                   
-                  {shop.gstin && (
+                  {shop.gst_number && (
                     <>
-                      <h6 className="text-muted mb-2">GSTIN</h6>
+                      <h6 className="text-muted mb-2">GST Number</h6>
                       <p className="mb-3">
                         <i className="fas fa-file-invoice me-2 text-muted"></i>
-                        {shop.gstin}
+                        {shop.gst_number}
                       </p>
                     </>
                   )}

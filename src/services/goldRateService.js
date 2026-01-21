@@ -48,6 +48,17 @@ export const getGoldRateHistory = async (shopId, limit = 30) => {
   }
 };
 
+// Get all gold rate changes (detailed history with previous values)
+export const getGoldRateChanges = async (shopId, limit = 50) => {
+  try {
+    const result = await apiRequest(`/api/gold-rates?endpoint=changes&shopId=${shopId}&limit=${limit}`);
+    return result;
+  } catch (error) {
+    console.error('Error fetching gold rate changes:', error);
+    throw error;
+  }
+};
+
 // Get default rates (fallback)
 const getDefaultRates = () => {
   return {
@@ -65,5 +76,6 @@ const getDefaultRates = () => {
 export default {
   getGoldRatesForShop,
   updateGoldRates,
-  getGoldRateHistory
+  getGoldRateHistory,
+  getGoldRateChanges
 };

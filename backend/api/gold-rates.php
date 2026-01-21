@@ -48,6 +48,12 @@ switch ($endpoint) {
         }
         break;
     
+    case 'changes':
+        if ($method === 'GET') {
+            getGoldRateChanges($db);
+        }
+        break;
+    
     default:
         Response::notFound('Endpoint not found');
 }
@@ -170,13 +176,25 @@ function updateGoldRates($db) {
         
         // Check if rates already exist for this date
         $stmt = $db->prepare("
-            SELECT id FROM gold_rates 
+            SELECT id, rate_24k, rate_22k, rate_18k, rate_14k FROM gold_rates 
             WHERE shop_id = ? AND rate_date = ?
         ");
         $stmt->execute([$shopId, $rateDate]);
         $existing = $stmt->fetch();
         
         if ($existing) {
+            // Store previous rates in history table
+            $stmt = $db->prepare("
+                INSERT INTO gold_rates_history 
+                (shop_id, rate_24k, rate_22k, rate_18k, rate_14k, updated_by, rate_date, change_type, 
+                 previous_24k, previous_22k, previous_18k, previous_14k)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'updated', ?, ?, ?, ?)
+            ");
+            $stmt->execute([
+                $shopId, $rate24k, $rate22k, $rate18k, $rate14k, $user['userId'], $rateDate,
+                $existing['rate_24k'], $existing['rate_22k'], $existing['rate_18k'], $existing['rate_14k']
+            ]);
+            
             // Update existing rates
             $stmt = $db->prepare("
                 UPDATE gold_rates 
@@ -195,8 +213,17 @@ function updateGoldRates($db) {
             ");
             $stmt->execute([$shopId, $rate24k, $rate22k, $rate18k, $rate14k, $user['userId'], $rateDate]);
             
-            $message = 'Gold rates created successfully';
             $rateId = $db->lastInsertId();
+            
+            // Store in history as first creation
+            $stmt = $db->prepare("
+                INSERT INTO gold_rates_history 
+                (shop_id, rate_24k, rate_22k, rate_18k, rate_14k, updated_by, rate_date, change_type)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'created')
+            ");
+            $stmt->execute([$shopId, $rate24k, $rate22k, $rate18k, $rate14k, $user['userId'], $rateDate]);
+            
+            $message = 'Gold rates created successfully';
         }
         
         Response::success([
@@ -273,6 +300,79 @@ function getGoldRateHistory($db) {
         
     } catch (PDOException $e) {
         Response::error('Failed to get gold rate history', 500, $e->getMessage());
+    }
+}
+
+// Get all gold rate changes from history table
+function getGoldRateChanges($db) {
+    $user = JWT::verify();
+    $shopId = $_GET['shopId'] ?? 0;
+    $limit = intval($_GET['limit'] ?? 50);
+    
+    if (!$shopId) {
+        Response::error('Shop ID is required');
+    }
+    
+    try {
+        // Verify user has access to this shop
+        $stmt = $db->prepare("
+            SELECT s.id 
+            FROM shops s 
+            LEFT JOIN shop_employees se ON s.id = se.shop_id AND se.user_id = ?
+            WHERE s.id = ? AND (s.owner_id = ? OR se.user_id IS NOT NULL)
+        ");
+        $stmt->execute([$user['userId'], $shopId, $user['userId']]);
+        
+        if ($stmt->rowCount() === 0) {
+            Response::forbidden('You do not have access to this shop');
+        }
+        
+        // Get all rate changes from history table
+        $stmt = $db->prepare("
+            SELECT 
+                grh.*,
+                u.full_name as updated_by_name
+            FROM gold_rates_history grh
+            LEFT JOIN users u ON grh.updated_by = u.id
+            WHERE grh.shop_id = ?
+            ORDER BY grh.created_at DESC
+            LIMIT ?
+        ");
+        $stmt->execute([$shopId, $limit]);
+        $changes = $stmt->fetchAll();
+        
+        $formattedChanges = array_map(function($change) {
+            $result = [
+                'id' => $change['id'],
+                'changeType' => $change['change_type'],
+                'rates' => [
+                    '24K' => floatval($change['rate_24k']),
+                    '22K' => floatval($change['rate_22k']),
+                    '18K' => floatval($change['rate_18k']),
+                    '14K' => floatval($change['rate_14k'])
+                ],
+                'date' => $change['rate_date'],
+                'updatedBy' => $change['updated_by_name'],
+                'changedAt' => $change['created_at']
+            ];
+            
+            // Include previous rates if it was an update
+            if ($change['change_type'] === 'updated') {
+                $result['previousRates'] = [
+                    '24K' => floatval($change['previous_24k']),
+                    '22K' => floatval($change['previous_22k']),
+                    '18K' => floatval($change['previous_18k']),
+                    '14K' => floatval($change['previous_14k'])
+                ];
+            }
+            
+            return $result;
+        }, $changes);
+        
+        Response::success($formattedChanges, 'Gold rate changes retrieved successfully');
+        
+    } catch (PDOException $e) {
+        Response::error('Failed to get gold rate changes', 500, $e->getMessage());
     }
 }
 ?>

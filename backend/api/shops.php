@@ -425,6 +425,7 @@ function createEmployeeToken($db) {
     $shopId = $data['shopId'] ?? 0;
     $employeeName = Validator::sanitizeInput($data['employeeName'] ?? '');
     $employeeEmail = Validator::sanitizeInput($data['employeeEmail'] ?? '');
+    $permissions = $data['permissions'] ?? [];
     
     if (!$shopId) {
         Response::error('Shop ID is required');
@@ -436,6 +437,10 @@ function createEmployeeToken($db) {
     
     if (!$employeeEmail || !Validator::validateEmail($employeeEmail)) {
         Response::error('Valid employee email is required');
+    }
+    
+    if (empty($permissions)) {
+        Response::error('At least one permission is required');
     }
     
     try {
@@ -453,13 +458,13 @@ function createEmployeeToken($db) {
         // Set expiration (30 days from now)
         $expiresAt = date('Y-m-d H:i:s', strtotime('+30 days'));
         
-        // Create employee token
+        // Create employee token with permissions
         $stmt = $db->prepare("
-            INSERT INTO employee_tokens (shop_id, token, employee_email, employee_name, created_by, expires_at) 
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO employee_tokens (shop_id, token, employee_email, employee_name, permissions, created_by, expires_at) 
+            VALUES (?, ?, ?, ?, ?, ?, ?)
         ");
         
-        $stmt->execute([$shopId, $token, $employeeEmail, $employeeName, $user['userId'], $expiresAt]);
+        $stmt->execute([$shopId, $token, $employeeEmail, $employeeName, json_encode($permissions), $user['userId'], $expiresAt]);
         
         $tokenId = $db->lastInsertId();
         
@@ -468,6 +473,7 @@ function createEmployeeToken($db) {
             'token' => $token,
             'employee_name' => $employeeName,
             'employee_email' => $employeeEmail,
+            'permissions' => $permissions,
             'expires_at' => $expiresAt
         ], 'Employee token created successfully');
         
@@ -582,9 +588,12 @@ function joinShop($db) {
             Response::error('You are already part of this shop');
         }
         
-        // Add user to shop as employee
-        $stmt = $db->prepare("INSERT INTO shop_employees (shop_id, user_id, role) VALUES (?, ?, 'employee')");
-        $stmt->execute([$tokenData['shop_id'], $user['userId']]);
+        // Get permissions from token
+        $permissions = $tokenData['permissions'] ?? '[]';
+        
+        // Add user to shop as employee with permissions
+        $stmt = $db->prepare("INSERT INTO shop_employees (shop_id, user_id, role, permissions) VALUES (?, ?, 'employee', ?)");
+        $stmt->execute([$tokenData['shop_id'], $user['userId'], $permissions]);
         
         // Mark token as used
         $stmt = $db->prepare("UPDATE employee_tokens SET is_used = TRUE, used_by = ? WHERE id = ?");

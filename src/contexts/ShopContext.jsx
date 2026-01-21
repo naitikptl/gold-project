@@ -52,8 +52,27 @@ export const ShopProvider = ({ children }) => {
             console.log('User is employee with role:', userShop.role);
             console.log('Employee permissions:', userShop.permissions);
             setUserRole('employee');
-            // Permissions should be an object from backend
-            const perms = userShop.permissions || {};
+            // Parse permissions if it's an array and convert to object
+            let perms = userShop.permissions || {};
+            if (Array.isArray(perms)) {
+              // Convert array to object: ['create_bills', 'view_customers'] -> {create_bills: true, view_customers: true}
+              const permsObj = {};
+              perms.forEach(p => { permsObj[p] = true; });
+              perms = permsObj;
+            } else if (typeof perms === 'string') {
+              // If it's a JSON string, parse it
+              try {
+                perms = JSON.parse(perms);
+                if (Array.isArray(perms)) {
+                  const permsObj = {};
+                  perms.forEach(p => { permsObj[p] = true; });
+                  perms = permsObj;
+                }
+              } catch (e) {
+                console.error('Error parsing permissions:', e);
+                perms = {};
+              }
+            }
             console.log('Setting permissions:', perms);
             setPermissions(perms);
           }
@@ -94,7 +113,14 @@ export const ShopProvider = ({ children }) => {
               setPermissions({ all: true });
             } else {
               setUserRole('employee');
-              setPermissions(userShop.permissions || {});
+              // Parse permissions if it's an array and convert to object
+              let perms = userShop.permissions || {};
+              if (Array.isArray(perms)) {
+                const permsObj = {};
+                perms.forEach(p => { permsObj[p] = true; });
+                perms = permsObj;
+              }
+              setPermissions(perms);
             }
           }
         } catch (error) {
@@ -149,8 +175,13 @@ export const ShopProvider = ({ children }) => {
             console.log('User is employee');
             console.log('Employee permissions from userShop.permissions:', userShop.permissions);
             setUserRole('employee');
-            // Get employee permissions from the shop data - should be an object
-            const employeePermissions = userShop.permissions || {};
+            // Get employee permissions from the shop data - parse if it's an array
+            let employeePermissions = userShop.permissions || {};
+            if (Array.isArray(employeePermissions)) {
+              const permsObj = {};
+              employeePermissions.forEach(p => { permsObj[p] = true; });
+              employeePermissions = permsObj;
+            }
             console.log('Setting permissions to:', employeePermissions);
             setPermissions(employeePermissions);
           }
