@@ -5,7 +5,7 @@ import { AdminProvider } from './contexts/AdminContext';
 import { ShopProvider } from './contexts/ShopContext';
 // Component imports organized by category
 import { Header, Home, Dashboard } from './components/Common';
-import { ErrorBoundary, DatabaseDebug, ScanQR, OwnerRedirect } from './components/Utils';
+import { ErrorBoundary, ScanQR, OwnerRedirect } from './components/Utils';
 import { ShopDetails } from './components/Shop';
 import { NewBill, MyBills, Receipt } from './components/Bills';
 import { Customers, CustomerHistory } from './components/Customer';
@@ -90,11 +90,6 @@ function App() {
               <Route path="/scan-qr" element={
                 <PrivateRoute>
                   <ScanQR />
-                </PrivateRoute>
-              } />
-              <Route path="/debug" element={
-                <PrivateRoute>
-                  <DatabaseDebug />
                 </PrivateRoute>
               } />
               
