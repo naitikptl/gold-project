@@ -66,7 +66,7 @@ const NewBill = () => {
     try {
       console.log('NewBill: Starting gold rate fetch with shopId:', shopId);
       setRatesLoading(true);
-      const ratesData = await getGoldRatesForShop(shopId, true);
+      const ratesData = await getGoldRatesForShop(shopId);
       console.log('NewBill: Raw rates data received:', ratesData);
       
       if (ratesData && ratesData.rates) {

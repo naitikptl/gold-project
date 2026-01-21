@@ -212,6 +212,7 @@ class Database {
             rate_date DATE NOT NULL,
             updated_by INT NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE,
             FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE CASCADE,
             UNIQUE KEY unique_shop_date (shop_id, rate_date),

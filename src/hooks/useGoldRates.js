@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getGoldRatesForShop, saveGoldRatesToShop, ratesUpdatedToday } from '../services/goldRateService';
+import { getGoldRatesForShop, updateGoldRates } from '../services/goldRateService';
 import { useShop } from '../contexts/ShopContext';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -16,10 +16,10 @@ export const useGoldRates = (customShopId = null) => {
   const [goldRates, setGoldRates] = useState(null);
   
   const [rateInfo, setRateInfo] = useState({
-    lastUpdated: null,
+    date: null,
     updatedBy: null,
-    isCustom: false,
-    updatedToday: false
+    isOld: false,
+    isDefault: false
   });
   
   const [loading, setLoading] = useState(true);
@@ -50,19 +50,17 @@ export const useGoldRates = (customShopId = null) => {
       setLoading(true);
       setError(null);
       
-      // Force fresh fetch with cache bypass
-      const ratesData = await getGoldRatesForShop(shopId, true);
+      const ratesData = await getGoldRatesForShop(shopId);
       console.log('useGoldRates: Received rates data:', ratesData);
       
       if (ratesData && ratesData.rates) {
         setGoldRates(ratesData.rates);
         console.log('useGoldRates: Updated goldRates state:', ratesData.rates);
         setRateInfo({
-          lastUpdated: ratesData.lastUpdated,
+          date: ratesData.date,
           updatedBy: ratesData.updatedBy,
-          isCustom: ratesData.isCustom,
-          updatedToday: ratesUpdatedToday(ratesData.lastUpdated),
-          dateString: ratesData.dateString
+          isOld: ratesData.isOld || false,
+          isDefault: ratesData.isDefault || false
         });
       }
     } catch (err) {
@@ -73,27 +71,25 @@ export const useGoldRates = (customShopId = null) => {
     }
   };
 
-  const updateRates = async (newRates) => {
+  const updateRates = async (newRates, rateDate) => {
     try {
       setLoading(true);
       setError(null);
       
-      const savedRates = await saveGoldRatesToShop(
-        shopId, 
-        newRates, 
-        currentUser.email || currentUser.id
-      );
+      // Use today's date if not provided
+      const dateToUse = rateDate || new Date().toISOString().split('T')[0];
       
-      setGoldRates(savedRates.rates);
-      setRateInfo({
-        lastUpdated: savedRates.lastUpdated,
-        updatedBy: savedRates.updatedBy,
-        isCustom: true,
-        updatedToday: true,
-        dateString: savedRates.dateString
-      });
+      await updateGoldRates(shopId, {
+        rate24k: newRates['24K'],
+        rate22k: newRates['22K'],
+        rate18k: newRates['18K'],
+        rate14k: newRates['14K']
+      }, dateToUse);
       
-      return savedRates;
+      // Refresh rates after update
+      await fetchRates();
+      
+      return { success: true };
       
     } catch (err) {
       console.error('Error updating gold rates:', err);

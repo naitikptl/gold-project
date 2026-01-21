@@ -1,183 +1,69 @@
 import apiRequest from './apiConfig';
 
-// Default rates - shop owner can update these daily
-const DEFAULT_RATES = {
-  '24K': 6800,
-  '22K': 6232,
-  '18K': 5800,  // Fixed from 5100 to more realistic 5800
-  '14K': 3978
-};
-
-/**
- * Save gold rates to backend (Admin function)
- */
-export const saveGoldRatesToShop = async (shopId, rates, updatedBy) => {
+// Get today's gold rates for a shop (or latest available)
+export const getGoldRatesForShop = async (shopId) => {
   try {
-    const dataToSave = {
-      shopId,
-      rates,
-      updatedBy,
-      rateDate: new Date().toISOString().split('T')[0] // YYYY-MM-DD format
-    };
+    if (!shopId) {
+      console.error('No shop ID provided');
+      return getDefaultRates();
+    }
 
-    const result = await apiRequest('/api/gold-rates?endpoint=save', {
-      method: 'POST',
-      body: JSON.stringify(dataToSave)
-    });
-    
-    console.log('Gold rates saved successfully:', result);
+    const result = await apiRequest(`/api/gold-rates?endpoint=get&shopId=${shopId}`);
     return result;
   } catch (error) {
-    console.error('Error saving gold rates:', error);
+    console.error('Error fetching gold rates:', error);
+    return getDefaultRates();
+  }
+};
+
+// Update gold rates (owner only)
+export const updateGoldRates = async (shopId, rates, rateDate = null) => {
+  try {
+    const result = await apiRequest('/api/gold-rates?endpoint=update', {
+      method: 'POST',
+      body: JSON.stringify({
+        shopId,
+        rate24k: rates.rate24k,
+        rate22k: rates.rate22k,
+        rate18k: rates.rate18k,
+        rate14k: rates.rate14k,
+        rateDate: rateDate || new Date().toISOString().split('T')[0]
+      })
+    });
+    return result;
+  } catch (error) {
+    console.error('Error updating gold rates:', error);
     throw error;
   }
 };
 
-/**
- * Get current gold rates for a shop
- */
-export const getGoldRatesForShop = async (shopId, forceRefresh = false) => {
+// Get gold rate history
+export const getGoldRateHistory = async (shopId, limit = 30) => {
   try {
-    console.log('goldRateService: Getting rates for shopId:', shopId, 'forceRefresh:', forceRefresh);
-    
-    if (!shopId) {
-      console.log('goldRateService: No shop ID provided, using default rates');
-      return {
-        rates: DEFAULT_RATES,
-        isDefault: true,
-        lastUpdated: new Date().toISOString()
-      };
-    }
-
-    const result = await apiRequest(`/api/gold-rates?endpoint=today&shopId=${shopId}`);
-    console.log('goldRateService: Found existing rates:', result);
-    
-    if (result.is_default) {
-      return {
-        rates: DEFAULT_RATES,
-        lastUpdated: new Date().toISOString(),
-        updatedBy: 'System',
-        dateString: new Date().toDateString(),
-        isCustom: false,
-        isDefault: true
-      };
-    }
-    
-    let rates = {
-      '24K': result.rate_24k,
-      '22K': result.rate_22k,
-      '18K': result.rate_18k,
-      '14K': result.rate_14k
-    };
-    
-    // Fix common data entry errors
-    if (rates['18K'] && rates['18K'] > 50000) {
-      console.log('goldRateService: Fixing obviously wrong 18K rate:', rates['18K']);
-      rates['18K'] = Math.floor(rates['18K'] / 10);
-    }
-    
-    const finalResult = {
-      rates: rates,
-      lastUpdated: result.updated_at,
-      updatedBy: result.updated_by_name,
-      dateString: result.rate_date,
-      isCustom: !result.is_default
-    };
-    
-    console.log('goldRateService: Returning processed rates:', finalResult);
-    return finalResult;
+    const result = await apiRequest(`/api/gold-rates?endpoint=history&shopId=${shopId}&limit=${limit}`);
+    return result;
   } catch (error) {
-    console.error('goldRateService: Error getting rates, using defaults:', error);
-    return {
-      rates: DEFAULT_RATES,
-      isDefault: true,
-      lastUpdated: new Date().toISOString()
-    };
-  }
-};
-
-/**
- * Check if rates were updated today
- */
-export const ratesUpdatedToday = (lastUpdated) => {
-  if (!lastUpdated) return false;
-  
-  const lastUpdateDate = new Date(lastUpdated).toDateString();
-  const today = new Date().toDateString();
-  
-  return lastUpdateDate === today;
-};
-
-/**
- * Update individual gold rate
- */
-export const updateGoldRate = async (shopId, purity, newRate, updatedBy) => {
-  try {
-    const currentRates = await getGoldRatesForShop(shopId);
-    const updatedRates = {
-      ...currentRates.rates,
-      [purity]: parseFloat(newRate)
-    };
-    
-    return await saveGoldRatesToShop(shopId, updatedRates, updatedBy);
-  } catch (error) {
-    console.error('Error updating gold rate:', error);
+    console.error('Error fetching gold rate history:', error);
     throw error;
   }
 };
 
-/**
- * Get rate for specific purity
- */
-export const getGoldRateByPurity = async (shopId, purity) => {
-  try {
-    const goldRates = await getGoldRatesForShop(shopId);
-    return goldRates.rates[purity] || goldRates.rates['22K'] || DEFAULT_RATES['22K'];
-  } catch (error) {
-    console.error('Error getting gold rate by purity:', error);
-    return DEFAULT_RATES[purity] || DEFAULT_RATES['22K'];
-  }
-};
-
-/**
- * Get gold rate history for a shop (last 30 days)
- */
-export const getGoldRateHistory = async (shopId) => {
-  try {
-    const result = await apiRequest(`/api/gold-rates?endpoint=history&shopId=${shopId}&limit=30`);
-    return result.rates || [];
-  } catch (error) {
-    console.error('Error getting gold rate history:', error);
-    return [];
-  }
-};
-
-/**
- * Save gold rate to history
- */
-export const saveToHistory = async (shopId, rates, updatedBy) => {
-  try {
-    const historyRef = collection(db, 'goldRateHistory');
-    const historyData = {
-      shopId,
-      rates,
-      updatedBy,
-      updatedAt: Timestamp.now(),
-      dateString: new Date().toDateString()
-    };
-    
-    await setDoc(doc(historyRef), historyData);
-  } catch (error) {
-    console.error('Error saving to history:', error);
-  }
+// Get default rates (fallback)
+const getDefaultRates = () => {
+  return {
+    rates: {
+      '24K': 6500,
+      '22K': 6000,
+      '18K': 4900,
+      '14K': 3800
+    },
+    date: new Date().toISOString().split('T')[0],
+    isDefault: true
+  };
 };
 
 export default {
-  saveGoldRatesToShop,
   getGoldRatesForShop,
-  getGoldRateByPurity,
-  updateGoldRate,
-  ratesUpdatedToday,
-  getGoldRateHistory,
-  saveToHistory
+  updateGoldRates,
+  getGoldRateHistory
 };

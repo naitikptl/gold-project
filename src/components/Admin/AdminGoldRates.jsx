@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useShop } from '../../contexts/ShopContext';
 import { useAdmin } from '../../contexts/AdminContext';
-import { getGoldRatesForShop, saveGoldRatesToShop } from '../../services/goldRateService';
+import { getGoldRatesForShop, updateGoldRates, getGoldRateHistory } from '../../services/goldRateService';
 
 const AdminGoldRates = () => {
   const { currentUser } = useAuth();
@@ -10,20 +10,20 @@ const AdminGoldRates = () => {
   const { shopOwnerData } = useAdmin();
   
   // Use shopId consistently for both admin and employee
-  const effectiveShopId = shopId;
+  const effectiveShopId = shopId || shopOwnerData?.id;
   
   const [goldRates, setGoldRates] = useState({
-    '24K': 6800,
-    '22K': 6232,
-    '18K': 5800,
-    '14K': 3978
+    '24K': 6500,
+    '22K': 6000,
+    '18K': 4900,
+    '14K': 3800
   });
   
   const [rateInfo, setRateInfo] = useState({
-    lastUpdated: null,
+    date: null,
     updatedBy: null,
-    isCustom: false,
-    updatedToday: false
+    isOld: false,
+    isDefault: false
   });
   
   const [editMode, setEditMode] = useState(false);
@@ -32,6 +32,8 @@ const AdminGoldRates = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
+  const [history, setHistory] = useState([]);
 
   // Fetch rates on component mount
   useEffect(() => {
@@ -54,10 +56,10 @@ const AdminGoldRates = () => {
       
       setGoldRates(ratesData.rates);
       setRateInfo({
-        lastUpdated: ratesData.lastUpdated,
+        date: ratesData.date,
         updatedBy: ratesData.updatedBy,
-        isCustom: ratesData.isCustom,
-        updatedToday: ratesData.dateString === new Date().toDateString()
+        isOld: ratesData.isOld || false,
+        isDefault: ratesData.isDefault || false
       });
       
     } catch (err) {
@@ -68,10 +70,21 @@ const AdminGoldRates = () => {
     }
   };
 
+  const fetchHistory = async () => {
+    try {
+      const historyData = await getGoldRateHistory(effectiveShopId, 30);
+      setHistory(historyData);
+    } catch (err) {
+      console.error('Error fetching history:', err);
+    }
+  };
+
   const handleRateChange = (purity, value) => {
+    // Allow empty string or valid number
+    const numValue = value === '' ? '' : parseFloat(value) || '';
     setTempRates(prev => ({
       ...prev,
-      [purity]: parseFloat(value) || 0
+      [purity]: numValue
     }));
   };
 
@@ -93,19 +106,19 @@ const AdminGoldRates = () => {
         }
       }
       
-      const savedRates = await saveGoldRatesToShop(
-        effectiveShopId, 
-        tempRates, 
-        currentUser.email || currentUser.id
-      );
+      // Use today's date for rate update
+      const rateDate = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
       
-      setGoldRates(savedRates.rates);
-      setRateInfo({
-        lastUpdated: savedRates.lastUpdated,
-        updatedBy: savedRates.updatedBy,
-        isCustom: true,
-        updatedToday: true
-      });
+      // Update rates in database
+      await updateGoldRates(effectiveShopId, {
+        rate24k: tempRates['24K'],
+        rate22k: tempRates['22K'],
+        rate18k: tempRates['18K'],
+        rate14k: tempRates['14K']
+      }, rateDate);
+      
+      // Refresh rates from database
+      await fetchRates();
       
       setEditMode(false);
       setSuccessMessage('Gold rates updated successfully!');
@@ -160,15 +173,26 @@ const AdminGoldRates = () => {
           <i className="fas fa-coins me-2"></i>
           Gold Rates Management
         </h5>
-        {!editMode && (
-          <button 
-            className="btn btn-primary"
-            onClick={() => setEditMode(true)}
-          >
-            <i className="fas fa-edit me-1"></i>
-            Update Rates
-          </button>
-        )}
+        <div>
+          {!editMode && (
+            <>
+              <button 
+                className="btn btn-outline-secondary me-2"
+                onClick={() => setShowHistory(!showHistory)}
+              >
+                <i className="fas fa-history me-1"></i>
+                {showHistory ? 'Hide History' : 'View History'}
+              </button>
+              <button 
+                className="btn btn-primary"
+                onClick={() => setEditMode(true)}
+              >
+                <i className="fas fa-edit me-1"></i>
+                Update Rates
+              </button>
+            </>
+          )}
+        </div>
       </div>
       <div className="card-body">
         {/* Success Message */}
@@ -200,10 +224,22 @@ const AdminGoldRates = () => {
                 day: 'numeric' 
               })}
             </h6>
-            {rateInfo.updatedToday && (
+            {!rateInfo.isOld && !rateInfo.isDefault && (
               <span className="badge bg-success">
                 <i className="fas fa-check me-1"></i>
                 Updated Today
+              </span>
+            )}
+            {rateInfo.isOld && (
+              <span className="badge bg-warning">
+                <i className="fas fa-exclamation-triangle me-1"></i>
+                Using Previous Rate - Please Update
+              </span>
+            )}
+            {rateInfo.isDefault && (
+              <span className="badge bg-secondary">
+                <i className="fas fa-info-circle me-1"></i>
+                Default Rate - Please Set Today's Rate
               </span>
             )}
           </div>
@@ -231,11 +267,12 @@ const AdminGoldRates = () => {
                         <input
                           type="number"
                           className="form-control"
-                          value={tempRates[purity]}
+                          value={tempRates[purity] === '' ? '' : tempRates[purity]}
                           onChange={(e) => handleRateChange(purity, e.target.value)}
                           min="1000"
                           max="150000"
                           step="10"
+                          placeholder="Enter rate"
                         />
                         <span className="input-group-text">/g</span>
                       </div>
@@ -280,6 +317,76 @@ const AdminGoldRates = () => {
               <i className="fas fa-times me-1"></i>
               Cancel
             </button>
+          </div>
+        )}
+
+        {/* Rate Information */}
+        {rateInfo.date && (
+          <div className="mt-4 p-3 bg-light rounded">
+            <div className="row text-center">
+              <div className="col-md-4">
+                <i className="fas fa-calendar text-muted me-1"></i>
+                <strong>Rate Date:</strong><br />
+                <span className="text-muted">
+                  {new Date(rateInfo.date).toLocaleDateString('en-IN')}
+                </span>
+              </div>
+              <div className="col-md-4">
+                <i className="fas fa-info-circle text-muted me-1"></i>
+                <strong>Status:</strong><br />
+                <span className={`badge ${rateInfo.isOld ? 'bg-warning' : rateInfo.isDefault ? 'bg-secondary' : 'bg-success'}`}>
+                  {rateInfo.isOld ? 'Using Previous Rate' : rateInfo.isDefault ? 'Default Rate' : 'Current Rate'}
+                </span>
+              </div>
+              <div className="col-md-4">
+                <i className="fas fa-user text-muted me-1"></i>
+                <strong>Updated by:</strong><br />
+                <span className="text-muted">{rateInfo.updatedBy || 'System'}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* History Section */}
+        {showHistory && (
+          <div className="mt-4">
+            <h6 className="text-primary mb-3">
+              <i className="fas fa-history me-2"></i>
+              Rate History (Last 30 Days)
+            </h6>
+            {history.length > 0 ? (
+              <div className="table-responsive">
+                <table className="table table-striped table-hover">
+                  <thead className="table-light">
+                    <tr>
+                      <th>Date</th>
+                      <th>24K</th>
+                      <th>22K</th>
+                      <th>18K</th>
+                      <th>14K</th>
+                      <th>Updated By</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {history.map((rate, index) => (
+                      <tr key={index}>
+                        <td>{new Date(rate.rate_date).toLocaleDateString('en-IN')}</td>
+                        <td>₹{rate.rate_24k.toLocaleString('en-IN')}</td>
+                        <td>₹{rate.rate_22k.toLocaleString('en-IN')}</td>
+                        <td>₹{rate.rate_18k.toLocaleString('en-IN')}</td>
+                        <td>₹{rate.rate_14k.toLocaleString('en-IN')}</td>
+                        <td>{rate.updated_by_name || 'Unknown'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="alert alert-info">
+                <i className="fas fa-info-circle me-2"></i>
+                No rate history available yet.
+              </div>
+            )}
           </div>
         )}
 
