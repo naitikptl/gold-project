@@ -501,15 +501,15 @@ const NewBill = () => {
                 {/* Items Table */}
                 <div className="mb-4">
                   <div className="d-flex justify-content-between align-items-center mb-3">
-                    <h5 className="border-bottom pb-2 mb-0 section-heading">
-                      ITEMS
+                    <h5 className="fw-bold text-uppercase mb-0" style={{letterSpacing: '1px', color: '#2c3e50'}}>
+                      Items
                     </h5>
                     <button
                       type="button"
-                      className="btn btn-outline-primary btn-sm"
+                      className="btn btn-primary"
                       onClick={addGoldItem}
                     >
-                      <i className="fas fa-plus me-1"></i>
+                      <i className="fas fa-plus me-2"></i>
                       Add Item
                     </button>
                   </div>
@@ -518,13 +518,12 @@ const NewBill = () => {
                     <table className="table table-bordered">
                       <thead className="table-light">
                         <tr>
-                          <th width="25%">Item Description</th>
-                          <th width="10%">Weight (g)</th>
-                          <th width="15%">Purity</th>
-                          <th width="15%">Rate/g (₹)</th>
-                          <th width="15%">Making (₹)</th>
-                          <th width="15%">Amount (₹)</th>
-                          <th width="5%"></th>
+                          <th width="30%">ITEM DESCRIPTION</th>
+                          <th width="12%" className="text-center">WEIGHT (G)</th>
+                          <th width="12%" className="text-center">PURITY</th>
+                          <th width="18%" className="text-center">RATE/G (₹)</th>
+                          <th width="14%" className="text-center">MAKING (₹)</th>
+                          <th width="14%" className="text-center">AMOUNT (₹)</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -533,15 +532,16 @@ const NewBill = () => {
                             <td>
                               <input
                                 type="text"
-                                className="form-control border-0"
+                                className="form-control"
                                 value={item.itemName}
                                 onChange={(e) => handleGoldItemChange(index, 'itemName', e.target.value)}
                                 placeholder="e.g., Gold Ring"
                                 required
                               />
-                              <div className="dropdown mt-1">
+                              <div className="dropdown mt-2">
                                 <button
-                                  className="btn btn-link btn-sm p-0 text-decoration-none dropdown-toggle small-text"
+                                  className="btn btn-link btn-sm p-0 text-decoration-none dropdown-toggle"
+                                  style={{fontSize: '0.85rem'}}
                                 >
                                   Quick Templates
                                 </button>
@@ -564,7 +564,7 @@ const NewBill = () => {
                               <input
                                 type="number"
                                 step="0.01"
-                                className="form-control border-0 text-center"
+                                className="form-control text-center"
                                 value={item.weight}
                                 onChange={(e) => handleGoldItemChange(index, 'weight', e.target.value)}
                                 placeholder="0.00"
@@ -573,7 +573,7 @@ const NewBill = () => {
                             </td>
                             <td>
                               <select
-                                className="form-control border-0"
+                                className="form-select"
                                 value={item.purity}
                                 onChange={(e) => handleGoldItemChange(index, 'purity', e.target.value)}
                               >
@@ -589,14 +589,14 @@ const NewBill = () => {
                                 <input
                                   type="number"
                                   step="0.01"
-                                  className="form-control border-0 text-center"
+                                  className="form-control text-center"
                                   value={item.pricePerGram}
                                   onChange={(e) => handleGoldItemChange(index, 'pricePerGram', e.target.value)}
                                   placeholder="0.00"
                                   required
                                 />
                                 <button
-                                  className="btn btn-outline-primary btn-sm"
+                                  className="btn btn-outline-secondary"
                                   type="button"
                                   onClick={() => applyCurrentRate(index)}
                                   title="Apply current rate"
@@ -609,30 +609,32 @@ const NewBill = () => {
                               <input
                                 type="number"
                                 step="0.01"
-                                className="form-control border-0 text-center"
+                                className="form-control text-center"
                                 value={item.makingCharges}
                                 onChange={(e) => handleGoldItemChange(index, 'makingCharges', e.target.value)}
                                 placeholder="0.00"
                               />
                             </td>
                             <td>
-                              <input
-                                type="text"
-                                className="form-control border-0 text-center fw-bold bg-light-gray"
-                                value={item.total ? `₹${item.total.toFixed(2)}` : '₹0.00'}
-                                readOnly
-                              />
-                            </td>
-                            <td className="text-center">
-                              {goldItems.length > 1 && (
-                                <button
-                                  type="button"
-                                  className="btn btn-outline-danger btn-sm"
-                                  onClick={() => removeGoldItem(index)}
-                                >
-                                  <i className="fas fa-trash"></i>
-                                </button>
-                              )}
+                              <div className="d-flex align-items-center gap-2">
+                                <input
+                                  type="text"
+                                  className="form-control text-center fw-bold flex-grow-1"
+                                  value={item.total ? `₹${item.total.toFixed(2)}` : '₹0.00'}
+                                  readOnly
+                                  style={{backgroundColor: '#f8f9fa'}}
+                                />
+                                {goldItems.length > 1 && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-danger btn-sm"
+                                    onClick={() => removeGoldItem(index)}
+                                    title="Remove item"
+                                  >
+                                    <i className="fas fa-trash"></i>
+                                  </button>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         ))}
