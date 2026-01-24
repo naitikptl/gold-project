@@ -83,9 +83,9 @@ function App() {
                 </PrivateRoute>
               } />
               <Route path="/customer-history/:phone" element={
-                <PrivateAdminRoute>
+                <PrivateRoute>
                   <CustomerHistory />
-                </PrivateAdminRoute>
+                </PrivateRoute>
               } />
               <Route path="/scan-qr" element={
                 <PrivateRoute>

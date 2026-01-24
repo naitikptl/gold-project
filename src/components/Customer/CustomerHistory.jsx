@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useShop } from '../../contexts/ShopContext';
 import { getAllCustomers } from '../../services/customerService';
-import { getBillsByShop } from '../../services/billService';
+import { getBillsByCustomer } from '../../services/billService';
 
 const CustomerHistory = () => {
   const { phone } = useParams();
@@ -38,13 +38,13 @@ const CustomerHistory = () => {
 
       try {
         setLoading(true);
+        console.log('Loading customer history for phone:', decodedPhone, 'shopId:', shopId);
         
-        // Get the same customer data that admin dashboard uses
+        // Get all customers to find customer details
         const allCustomersData = await getAllCustomers(shopId);
         
         // Find the specific customer by phone
         let foundCustomer = null;
-        let foundBills = [];
         
         // Try to find customer by matching phone numbers
         for (const customer of allCustomersData) {
@@ -59,23 +59,48 @@ const CustomerHistory = () => {
           
           if (exactMatch || urlMatch || digitsOnlyMatch || reverseMatch1 || reverseMatch2) {
             foundCustomer = customer;
-            foundBills = customer.bills || [];
             break;
           }
         }
         
         if (foundCustomer) {
-          
           setCustomerData({
             name: foundCustomer.name,
             phoneNumber: foundCustomer.phone || foundCustomer.phoneNumber,
             email: foundCustomer.email || '',
             address: foundCustomer.address || ''
           });
-          setBills(foundBills);
+          
+          // Fetch bills directly using the API endpoint that works
+          console.log('Fetching bills for customer phone:', decodedPhone);
+          const customerBills = await getBillsByCustomer(decodedPhone, shopId);
+          console.log('Fetched bills:', customerBills);
+          setBills(customerBills || []);
           setError('');
         } else {
-          setError(`No customer found with phone number: ${decodedPhone}`);
+          // Even if customer not found, try to fetch bills by phone
+          console.log('Customer not found in list, attempting to fetch bills by phone:', decodedPhone);
+          try {
+            const customerBills = await getBillsByCustomer(decodedPhone, shopId);
+            console.log('Fetched bills:', customerBills);
+            if (customerBills && customerBills.length > 0) {
+              // If we found bills, create customer data from first bill
+              const firstBill = customerBills[0];
+              setCustomerData({
+                name: firstBill.customerName || 'Unknown',
+                phoneNumber: decodedPhone,
+                email: firstBill.customerEmail || '',
+                address: firstBill.customerAddress || ''
+              });
+              setBills(customerBills);
+              setError('');
+            } else {
+              setError(`No customer found with phone number: ${decodedPhone}`);
+            }
+          } catch (billError) {
+            console.error('Error fetching bills:', billError);
+            setError(`No customer found with phone number: ${decodedPhone}`);
+          }
         }
         
       } catch (error) {
@@ -270,7 +295,7 @@ const CustomerHistory = () => {
                   return (
                     <tr key={bill.id}>
                       <td>
-                        <strong className="text-primary">{bill.billNumber || `BILL-${bill.id?.slice(-6) || 'XXX'}`}</strong>
+                        <strong className="text-primary">{bill.billNumber || `BILL-${String(bill.id || '').slice(-6) || 'XXX'}`}</strong>
                       </td>
                       <td>
                         <div>
