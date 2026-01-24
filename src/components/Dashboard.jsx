@@ -58,8 +58,29 @@ const Dashboard = () => {
         // Get recent bills (last 5)
         const recentBills = (bills || [])
           .sort((a, b) => {
-            const aTime = a.createdAt?.toDate?.() || new Date(a.date || 0);
-            const bTime = b.createdAt?.toDate?.() || new Date(b.date || 0);
+            // Handle different date formats from backend
+            let aTime, bTime;
+            
+            if (a.createdAt?.toDate) {
+              aTime = a.createdAt.toDate();
+            } else if (a.created_at) {
+              aTime = new Date(a.created_at);
+            } else if (a.date) {
+              aTime = new Date(a.date);
+            } else {
+              aTime = new Date(0);
+            }
+            
+            if (b.createdAt?.toDate) {
+              bTime = b.createdAt.toDate();
+            } else if (b.created_at) {
+              bTime = new Date(b.created_at);
+            } else if (b.date) {
+              bTime = new Date(b.date);
+            } else {
+              bTime = new Date(0);
+            }
+            
             return bTime - aTime;
           })
           .slice(0, 5);
@@ -105,13 +126,29 @@ const Dashboard = () => {
     }).format(amount);
   };
 
-  const formatDate = (timestamp) => {
-    if (!timestamp) return '';
-    return timestamp.toDate().toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
-    });
+  const formatDate = (dateValue) => {
+    if (!dateValue) return '';
+    
+    // Handle Firebase timestamp
+    if (dateValue.toDate && typeof dateValue.toDate === 'function') {
+      return dateValue.toDate().toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+    }
+    
+    // Handle ISO string or regular date string
+    const date = new Date(dateValue);
+    if (!isNaN(date.getTime())) {
+      return date.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+    }
+    
+    return '';
   };
 
   // Helper function to check if user has permission
@@ -372,7 +409,7 @@ const Dashboard = () => {
                   <div>
                     <h3 className="card-title mb-1" style={{fontSize: 'clamp(0.7rem, 2vw, 1.2rem)'}}>
                       {stats.recentBills.length > 0 
-                        ? formatDate(stats.recentBills[0].createdAt)
+                        ? formatDate(stats.recentBills[0].created_at || stats.recentBills[0].createdAt || stats.recentBills[0].date)
                         : 'No bills'
                       }
                     </h3>
@@ -441,10 +478,10 @@ const Dashboard = () => {
                                 <small className="text-muted">{bill.customerPhone}</small>
                               </div>
                             </td>
-                            <td>{formatDate(bill.createdAt)}</td>
+                            <td>{formatDate(bill.created_at || bill.createdAt || bill.date)}</td>
                             <td>
                               <span className="badge bg-secondary">
-                                {(bill.goldItems || []).length} items
+                                {bill.itemCount || (bill.goldItems || []).length || 0} items
                               </span>
                             </td>
                             <td>
