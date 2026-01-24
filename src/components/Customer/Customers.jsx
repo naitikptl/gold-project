@@ -47,6 +47,8 @@ const Customers = () => {
         
         // Fetch bills by shop to calculate customer statistics
         const bills = await getBillsByShop(shopId);
+        console.log('Fetched bills for stats calculation:', bills);
+        console.log('Sample bill structure:', bills[0]);
         
         // Calculate stats for each customer
         const stats = {};
@@ -67,7 +69,9 @@ const Customers = () => {
           });
           
           const totalSpent = customerBills.reduce((sum, bill) => {
-            return sum + (bill.totalPrice || 0);
+            // Try multiple field names for total price
+            const billTotal = parseFloat(bill.totalPrice || bill.total_amount || bill.totalAmount || bill.total || 0);
+            return sum + billTotal;
           }, 0);
 
           // Use calculated stats or fall back to stored customer stats

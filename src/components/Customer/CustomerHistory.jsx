@@ -75,6 +75,11 @@ const CustomerHistory = () => {
           console.log('Fetching bills for customer phone:', decodedPhone);
           const customerBills = await getBillsByCustomer(decodedPhone, shopId);
           console.log('Fetched bills:', customerBills);
+          console.log('First bill structure:', customerBills[0]);
+          console.log('First bill total_amount:', customerBills[0]?.total_amount);
+          console.log('First bill totalPrice:', customerBills[0]?.totalPrice);
+          console.log('First bill created_at:', customerBills[0]?.created_at);
+          console.log('First bill date:', customerBills[0]?.date);
           setBills(customerBills || []);
           setError('');
         } else {
@@ -139,7 +144,10 @@ const CustomerHistory = () => {
   };
 
   // Calculate totals
-  const totalAmount = bills.reduce((sum, bill) => sum + (bill.totalPrice || bill.totalAmount || bill.total || 0), 0);
+  const totalAmount = bills.reduce((sum, bill) => {
+    const billTotal = parseFloat(bill.totalPrice || bill.total_amount || bill.totalAmount || bill.total || 0);
+    return sum + billTotal;
+  }, 0);
   const totalWeight = bills.reduce((sum, bill) => {
     if (bill.totalWeight) return sum + bill.totalWeight;
     if (bill.goldItems) {
@@ -290,7 +298,7 @@ const CustomerHistory = () => {
                 {bills.map((bill) => {
                   const items = bill.goldItems || bill.items || [];
                   const billWeight = items.reduce((sum, item) => sum + (parseFloat(item.weight) || 0), 0);
-                  const billAmount = bill.totalPrice || bill.totalAmount || bill.total || 0;
+                  const billAmount = parseFloat(bill.totalPrice || bill.total_amount || bill.totalAmount || bill.total || 0);
                   
                   return (
                     <tr key={bill.id}>
@@ -299,13 +307,17 @@ const CustomerHistory = () => {
                       </td>
                       <td>
                         <div>
-                          {formatDate(bill.date || bill.createdAt)}
-                          {bill.createdAt && (
+                          {formatDate(bill.date || bill.createdAt || bill.created_at)}
+                          {(bill.createdAt || bill.created_at) && (
                             <div className="small text-muted">
-                              {new Date(bill.createdAt.toDate ? bill.createdAt.toDate() : bill.createdAt).toLocaleTimeString('en-IN', {
-                                hour: '2-digit',
-                                minute: '2-digit'
-                              })}
+                              {(() => {
+                                const dateStr = bill.createdAt || bill.created_at;
+                                const dateObj = dateStr.toDate ? dateStr.toDate() : new Date(dateStr);
+                                return dateObj.toLocaleTimeString('en-IN', {
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                });
+                              })()}
                             </div>
                           )}
                         </div>
