@@ -124,7 +124,24 @@ const Customers = () => {
 
   const formatDate = (timestamp) => {
     if (!timestamp) return 'Never';
-    return timestamp.toDate().toLocaleDateString('en-IN', {
+    
+    // Handle different date formats
+    let date;
+    if (timestamp.toDate && typeof timestamp.toDate === 'function') {
+      // Firebase Timestamp
+      date = timestamp.toDate();
+    } else if (timestamp instanceof Date) {
+      // Already a Date object
+      date = timestamp;
+    } else {
+      // String date
+      date = new Date(timestamp);
+    }
+    
+    // Check if date is valid
+    if (isNaN(date.getTime())) return 'Never';
+    
+    return date.toLocaleDateString('en-IN', {
       day: '2-digit',
       month: 'short',
       year: 'numeric'

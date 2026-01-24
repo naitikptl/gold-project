@@ -73,6 +73,12 @@ switch ($endpoint) {
         }
         break;
     
+    case 'refresh-token':
+        if ($method === 'POST') {
+            refreshToken($db);
+        }
+        break;
+    
     default:
         Response::notFound('Endpoint not found');
 }
@@ -518,3 +524,32 @@ function employeeRegisterWithToken($db) {
     }
 }
 ?>
+function refreshToken($db) {
+    $user = JWT::verify();
+    
+    try {
+        // Get fresh user data
+        $stmt = $db->prepare("SELECT id, email, phone_number, full_name, role, is_verified, created_at FROM users WHERE id = ?");
+        $stmt->execute([$user['userId']]);
+        $userData = $stmt->fetch();
+        
+        if (!$userData) {
+            Response::error('User not found', 404);
+        }
+        
+        // Generate new token
+        $newToken = JWT::encode([
+            'userId' => $userData['id'],
+            'email' => $userData['email'],
+            'role' => $userData['role']
+        ]);
+        
+        Response::success([
+            'token' => $newToken,
+            'user' => $userData
+        ], 'Token refreshed successfully');
+        
+    } catch (PDOException $e) {
+        Response::error('Token refresh failed', 500, $e->getMessage());
+    }
+}

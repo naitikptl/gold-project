@@ -7,9 +7,48 @@ console.log('API_BASE_URL:', API_BASE_URL);
 // Get auth token from localStorage
 const getAuthToken = () => localStorage.getItem('authToken');
 
+// Decode JWT token without verification (client-side check)
+const decodeToken = (token) => {
+  try {
+    if (!token) return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return payload;
+  } catch (error) {
+    console.error('Error decoding token:', error);
+    return null;
+  }
+};
+
+// Check if token is expired
+const isTokenExpired = (token) => {
+  const decoded = decodeToken(token);
+  if (!decoded || !decoded.exp) return true;
+  return decoded.exp * 1000 < Date.now();
+};
+
+// Clear authentication data
+const clearAuth = () => {
+  localStorage.removeItem('authToken');
+  localStorage.removeItem('user');
+};
+
 // API request helper
 const apiRequest = async (endpoint, options = {}) => {
   const token = getAuthToken();
+  
+  // Check if token exists and is expired
+  if (token && isTokenExpired(token)) {
+    console.warn('Token expired, clearing authentication');
+    clearAuth();
+    // Redirect to login page
+    if (window.location.pathname !== '/login') {
+      window.location.href = '/login';
+    }
+    throw new Error('Token expired. Please log in again.');
+  }
+  
   const url = `${API_BASE_URL}${endpoint}`;
   
   const config = {
@@ -38,6 +77,17 @@ const apiRequest = async (endpoint, options = {}) => {
       } catch (jsonError) {
         console.log('Could not parse error response as JSON');
       }
+      
+      // Handle 401 Unauthorized - token invalid or expired
+      if (response.status === 401) {
+        console.warn('Received 401 Unauthorized, clearing authentication');
+        clearAuth();
+        // Redirect to login page
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
+      }
+      
       throw new Error(errorMessage);
     }
     

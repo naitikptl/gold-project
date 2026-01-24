@@ -211,12 +211,16 @@ Thank you for your business!`;
                   <table className="table">
                     <tbody>
                       <tr>
-                        <td>Subtotal:</td>
-                        <td className="text-end">{formatCurrency(bill.subtotal || bill.totalPrice || 0)}</td>
+                        <td>Base Amount:</td>
+                        <td className="text-end">{formatCurrency(bill.baseAmount || (bill.subtotal - bill.makingCharges) || 0)}</td>
                       </tr>
                       <tr>
                         <td>Making Charges:</td>
                         <td className="text-end">{formatCurrency(bill.makingCharges || 0)}</td>
+                      </tr>
+                      <tr>
+                        <td>Subtotal:</td>
+                        <td className="text-end">{formatCurrency(bill.subtotal || bill.totalPrice || 0)}</td>
                       </tr>
                       <tr>
                         <td>GST ({bill.gstRate || 0}%):</td>

@@ -170,14 +170,19 @@ function createBill($db) {
         // Insert bill with correct column names
         $stmt = $db->prepare("
             INSERT INTO bills (
-                shop_id, bill_number, customer_id, total_amount, payment_method, 
-                notes, created_by, bill_date
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                shop_id, bill_number, customer_id, total_amount, subtotal, gst_rate,
+                gst_amount, making_charges, payment_method, notes, created_by, bill_date
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
         
+        $subtotal = floatval($data['subtotal'] ?? $totalAmount);
+        $gstRate = floatval($data['gstSettings']['rate'] ?? 0);
+        $gstAmount = floatval($data['gstAmount'] ?? 0);
+        $makingCharges = floatval($data['makingCharges'] ?? 0);
+        
         $stmt->execute([
-            $shopId, $billNumber, $customerId, $totalAmount, $paymentMethod,
-            $notes, $user['userId'], $billDate
+            $shopId, $billNumber, $customerId, $totalAmount, $subtotal, $gstRate,
+            $gstAmount, $makingCharges, $paymentMethod, $notes, $user['userId'], $billDate
         ]);
         
         $billId = $db->lastInsertId();
@@ -272,6 +277,9 @@ function getBillsByShop($db) {
     try {
         $stmt = $db->prepare("
             SELECT b.*, 
+                   b.total_amount as totalPrice,
+                   b.bill_number as billNumber,
+                   b.bill_date as date,
                    u.full_name as created_by_name,
                    c.name as customerName,
                    c.phone as customerPhone,
@@ -498,6 +506,10 @@ function getBillWithItems($db, $billId) {
         // Format bill fields for frontend
         $bill['billNumber'] = $bill['bill_number'] ?? '';
         $bill['totalPrice'] = floatval($bill['total_amount'] ?? 0);
+        $bill['subtotal'] = floatval($bill['subtotal'] ?? 0);
+        $bill['gstRate'] = floatval($bill['gst_rate'] ?? 0);
+        $bill['gstAmount'] = floatval($bill['gst_amount'] ?? 0);
+        $bill['makingCharges'] = floatval($bill['making_charges'] ?? 0);
         $bill['date'] = $bill['bill_date'] ?? $bill['created_at'] ?? '';
         $bill['createdAt'] = $bill['created_at'] ?? '';
         

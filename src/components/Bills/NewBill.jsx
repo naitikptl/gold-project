@@ -226,7 +226,22 @@ const NewBill = () => {
 
   const calculateTotals = () => {
     const totalWeight = goldItems.reduce((sum, item) => sum + (parseFloat(item.weight) || 0), 0);
-    const subtotal = goldItems.reduce((sum, item) => sum + item.total, 0);
+    
+    // Calculate base cost (weight * rate) and total making charges separately
+    let baseAmount = 0;
+    let totalMakingCharges = 0;
+    
+    goldItems.forEach(item => {
+      const weight = parseFloat(item.weight) || 0;
+      const pricePerGram = parseFloat(item.pricePerGram) || 0;
+      const makingCharges = parseFloat(item.makingCharges) || 0;
+      
+      baseAmount += (weight * pricePerGram);
+      totalMakingCharges += makingCharges;
+    });
+    
+    // Subtotal is base amount + making charges
+    const subtotal = baseAmount + totalMakingCharges;
     
     let gstAmount = 0;
     if (gstSettings.enabled) {
@@ -243,6 +258,8 @@ const NewBill = () => {
     
     return { 
       totalWeight, 
+      baseAmount: baseAmount.toFixed(2),
+      makingCharges: totalMakingCharges.toFixed(2),
       subtotal: subtotal.toFixed(2),
       gstAmount: gstAmount.toFixed(2),
       totalPrice: totalPrice.toFixed(2)
@@ -299,7 +316,7 @@ const NewBill = () => {
 
       // Generate bill number
       const billNumber = await generateBillNumber(shopId);
-      const { totalWeight, subtotal, gstAmount, totalPrice } = calculateTotals();
+      const { totalWeight, baseAmount, makingCharges, subtotal, gstAmount, totalPrice } = calculateTotals();
 
       // Normalize gold items data types
       const normalizedGoldItems = goldItems.map(item => ({
@@ -314,11 +331,11 @@ const NewBill = () => {
       const billData = {
         billNumber,
         shopId,
-        shopName: shop?.name || 'Gold Shop',
-        shopAddress: shop?.address || '',
-        shopPhone: shop?.phoneNumber || '',
-        shopEmail: shop?.email || '',
-        shopGstin: shop?.gstin || '',
+        shopName: shop?.shop_name || shop?.name || 'Gold Shop',
+        shopAddress: shop?.shop_address || shop?.address || '',
+        shopPhone: shop?.shop_phone || shop?.phoneNumber || '',
+        shopEmail: shop?.shop_email || shop?.email || '',
+        shopGstin: shop?.gst_number || '',
         userId: currentUser.uid, // Add userId for user-based queries
         customerId,
         customerName: customerInfo.name,
@@ -326,8 +343,11 @@ const NewBill = () => {
         customerAddress: customerInfo.address,
         items: normalizedGoldItems, // Backend expects 'items' not 'goldItems'
         totalWeight,
+        baseAmount: parseFloat(baseAmount),
+        makingCharges: parseFloat(makingCharges),
         subtotal: parseFloat(subtotal),
         gstSettings,
+        gstRate: gstSettings.rate,
         gstAmount: parseFloat(gstAmount),
         totalPrice: parseFloat(totalPrice),
         date: new Date(),
@@ -367,7 +387,7 @@ const NewBill = () => {
     }
   };
 
-  const { totalWeight, subtotal, gstAmount, totalPrice } = calculateTotals();
+  const { totalWeight, baseAmount, makingCharges, subtotal, gstAmount, totalPrice } = calculateTotals();
 
   // Show loading while shop context is loading
   if (loading) {
@@ -399,8 +419,8 @@ const NewBill = () => {
                   <p className="mb-0 fw-semibold">Invoice #: <span className="fw-normal">Auto-Generated</span></p>
                 </div>
                 <div className="col-md-6 text-end">
-                  <p className="mb-1 fw-semibold">Shop Name: <span className="fw-normal">{shop?.name || 'Gold Shop'}</span></p>
-                  <p className="mb-0 fw-semibold">GSTIN: <span className="fw-normal">{shop?.gstin || 'N/A'}</span></p>
+                  <p className="mb-1 fw-semibold">Shop Name: <span className="fw-normal">{shop?.shop_name || shop?.name || 'Gold Shop'}</span></p>
+                  <p className="mb-0 fw-semibold">GSTIN: <span className="fw-normal">{shop?.gst_number || 'N/A'}</span></p>
                 </div>
               </div>
             </div>
@@ -680,6 +700,14 @@ const NewBill = () => {
                         <tr>
                           <td>Total Weight:</td>
                           <td className="text-end fw-bold">{totalWeight.toFixed(2)} g</td>
+                        </tr>
+                        <tr>
+                          <td>Base Amount:</td>
+                          <td className="text-end">₹{baseAmount}</td>
+                        </tr>
+                        <tr>
+                          <td>Making Charges:</td>
+                          <td className="text-end">₹{makingCharges}</td>
                         </tr>
                         <tr>
                           <td>Subtotal:</td>
