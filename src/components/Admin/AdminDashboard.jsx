@@ -689,12 +689,6 @@ const AdminDashboard = () => {
                   <small className="text-muted">Total Customers</small>
                   <div className="mt-2">
                     <button 
-                      className="btn btn-sm btn-outline-purple me-1"
-                      onClick={() => navigate('/customers')}
-                    >
-                      <i className="fas fa-user-plus me-1"></i>New Customer
-                    </button>
-                    <button 
                       className="btn btn-sm btn-outline-secondary"
                       onClick={() => setActiveTab('allcustomers')}
                     >
@@ -1531,12 +1525,12 @@ const AdminDashboard = () => {
                                     </td>
                                     <td>
                                       <span className="badge bg-info">
-                                        {customer.totalPurchases || customer.total_purchases || customer.purchaseCount || customer.visit_count || 0} bills
+                                        {customer.visit_count || customer.visitCount || customer.purchase_count || customer.purchaseCount || 0} bills
                                       </span>
                                     </td>
                                     <td>
                                       <strong className="text-success">
-                                        {formatCurrency(customer.totalAmount || customer.total_purchases || customer.totalSpent || customer.total_spent || 0)}
+                                        {formatCurrency(customer.total_purchases || customer.totalPurchases || customer.total_amount || customer.totalAmount || 0)}
                                       </strong>
                                     </td>
                                     <td>

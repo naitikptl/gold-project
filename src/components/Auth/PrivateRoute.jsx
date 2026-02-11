@@ -28,9 +28,13 @@ const PrivateRoute = ({ children }) => {
   }
 
   // If user is a shop owner, redirect them to admin dashboard instead of employee pages
-  // BUT allow them to view receipts and customer history
+  // BUT allow them to view receipts, customer history, create bills, view customers, and view bills
   const allowedForAdmin = location.pathname.startsWith('/receipt/') || 
-                         location.pathname.startsWith('/customer-history/');
+                         location.pathname.startsWith('/customer-history/') ||
+                         location.pathname === '/new-bill' ||
+                         location.pathname === '/customers' ||
+                         location.pathname === '/my-bills' ||
+                         location.pathname === '/scan-qr';
   
   if (currentUser.role === 'shop_owner' && adminUser && shopOwnerData && !allowedForAdmin) {
     return <Navigate to="/admin/dashboard" replace />;

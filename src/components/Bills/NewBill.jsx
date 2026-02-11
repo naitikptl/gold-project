@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useShop } from '../../contexts/ShopContext';
+import { useAdmin } from '../../contexts/AdminContext';
 import { createBill, generateBillNumber } from '../../services/billService';
 import { getCustomerByPhone, createOrUpdateCustomer, updateCustomerStats, normalizePhoneNumber } from '../../services/customerService';
 import { getGoldRatesForShop } from '../../services/goldRateService';
@@ -51,22 +52,28 @@ const NewBill = () => {
 
   const { currentUser } = useAuth();
   const { shop, shopId, loading } = useShop();
+  const { adminUser, shopOwnerData } = useAdmin();
   const navigate = useNavigate();
+  
+  // Determine if user is admin and get appropriate context
+  const isAdmin = adminUser && shopOwnerData;
+  const effectiveShopId = isAdmin ? shopOwnerData?.id : shopId;
+  const effectiveShop = isAdmin ? shopOwnerData : shop;
 
   // Fetch gold rates directly
   const fetchGoldRates = async () => {
-    console.log('NewBill: fetchGoldRates called with shopId:', shopId);
-    console.log('NewBill: shop object:', shop);
+    console.log('NewBill: fetchGoldRates called with shopId:', effectiveShopId);
+    console.log('NewBill: shop object:', effectiveShop);
     
-    if (!shopId) {
+    if (!effectiveShopId) {
       console.log('NewBill: No shopId available, skipping fetch');
       return;
     }
     
     try {
-      console.log('NewBill: Starting gold rate fetch with shopId:', shopId);
+      console.log('NewBill: Starting gold rate fetch with shopId:', effectiveShopId);
       setRatesLoading(true);
-      const ratesData = await getGoldRatesForShop(shopId);
+      const ratesData = await getGoldRatesForShop(effectiveShopId);
       console.log('NewBill: Raw rates data received:', ratesData);
       
       if (ratesData && ratesData.rates) {
@@ -90,9 +97,9 @@ const NewBill = () => {
   }, [goldRates]);
 
   useEffect(() => {
-    console.log('NewBill: useEffect triggered - loading:', loading, 'shopId:', shopId);
+    console.log('NewBill: useEffect triggered - loading:', loading, 'shopId:', effectiveShopId);
     
-    if (shopId) {
+    if (effectiveShopId) {
       console.log('NewBill: Shop ID available, fetching gold rates');
       // Fetch gold rates when shopId is available
       fetchGoldRates();
@@ -101,7 +108,7 @@ const NewBill = () => {
     } else {
       console.log('NewBill: Still loading shop data...');
     }
-  }, [shopId, loading]);
+  }, [effectiveShopId, loading]);
 
   // Manual refresh function for testing
   const handleManualRefresh = () => {
@@ -118,7 +125,7 @@ const NewBill = () => {
     try {
       setSearchingCustomer(true);
       const normalizedPhone = normalizePhoneNumber(phone); // Normalize before search
-      const customer = await getCustomerByPhone(normalizedPhone, shopId);
+      const customer = await getCustomerByPhone(normalizedPhone, effectiveShopId);
       
       if (customer) {
         console.log('Customer found:', customer);
@@ -308,14 +315,14 @@ const NewBill = () => {
           customerInfo.name,
           customerInfo.email || '',
           customerInfo.address || '',
-          shopId,
+          effectiveShopId,
           currentUser.uid
         );
         customerId = newCustomer.id;
       }
 
       // Generate bill number
-      const billNumber = await generateBillNumber(shopId);
+      const billNumber = await generateBillNumber(effectiveShopId);
       const { totalWeight, baseAmount, makingCharges, subtotal, gstAmount, totalPrice } = calculateTotals();
 
       // Normalize gold items data types
@@ -330,12 +337,12 @@ const NewBill = () => {
       // Create bill
       const billData = {
         billNumber,
-        shopId,
-        shopName: shop?.shop_name || shop?.name || 'Gold Shop',
-        shopAddress: shop?.shop_address || shop?.address || '',
-        shopPhone: shop?.shop_phone || shop?.phoneNumber || '',
-        shopEmail: shop?.shop_email || shop?.email || '',
-        shopGstin: shop?.gst_number || '',
+        shopId: effectiveShopId,
+        shopName: effectiveShop?.shop_name || effectiveShop?.name || 'Gold Shop',
+        shopAddress: effectiveShop?.shop_address || effectiveShop?.address || '',
+        shopPhone: effectiveShop?.shop_phone || effectiveShop?.phoneNumber || '',
+        shopEmail: effectiveShop?.shop_email || effectiveShop?.email || '',
+        shopGstin: effectiveShop?.gst_number || '',
         userId: currentUser.uid, // Add userId for user-based queries
         customerId,
         customerName: customerInfo.name,
@@ -367,7 +374,7 @@ const NewBill = () => {
       } else {
         // Find existing customer and update stats
         try {
-          const existingCustomer = await getCustomerByPhone(normalizePhoneNumber(customerInfo.phone), shopId);
+          const existingCustomer = await getCustomerByPhone(normalizePhoneNumber(customerInfo.phone), effectiveShopId);
           if (existingCustomer) {
             await updateCustomerStats(existingCustomer.id, parseFloat(totalPrice));
           }
