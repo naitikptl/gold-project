@@ -1,6 +1,13 @@
 <?php
 // File: backend/api/auth.php
 
+// Start output buffering to prevent any accidental output
+ob_start();
+
+// Suppress errors in output (log them instead)
+ini_set('display_errors', '0');
+error_reporting(E_ALL);
+
 // Set CORS headers
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 if (in_array($origin, ['http://localhost:5173', 'http://localhost:5174', 'http://127.0.0.1:5173', 'http://127.0.0.1:5174'])) {
@@ -23,9 +30,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../utils/response.php';
 require_once __DIR__ . '/../utils/jwt.php';
+require_once __DIR__ . '/../utils/DatabaseSessionHandler.php';
 
+// Initialize database connection
 $database = new Database();
 $db = $database->getConnection();
+
+// Set up database session handler
+$sessionHandler = new DatabaseSessionHandler($db);
+session_set_save_handler($sessionHandler, true);
+
+// Configure session settings
+ini_set('session.gc_maxlifetime', 86400); // 24 hours
+ini_set('session.cookie_lifetime', 86400); // 24 hours
+session_name('GOLD_SHOP_SESSION');
+
+// Start PHP session with database storage
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+// Clean output buffer before processing
+ob_clean();
 
 $method = $_SERVER['REQUEST_METHOD'];
 $endpoint = $_GET['endpoint'] ?? '';
@@ -64,6 +90,11 @@ switch ($endpoint) {
     case 'employee-login':
         if ($method === 'POST') {
             employeeLoginWithToken($db);
+        }
+        break;
+    case 'logout':
+        if ($method === 'POST') {
+            logout();
         }
         break;
     
@@ -217,7 +248,16 @@ function login($db) {
         
         // Remove password hash from response
         unset($user['password_hash']);
-        
+
+        // Create PHP session for this user
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        $_SESSION['userId'] = $user['id'];
+        $_SESSION['email'] = $user['email'];
+        $_SESSION['role'] = $user['role'] ?? null;
+        $_SESSION['logged_in_at'] = time();
+
         Response::success([
             'token' => $token,
             'user' => $user
@@ -395,7 +435,17 @@ function employeeLoginWithToken($db) {
         
         // Remove password hash from response
         unset($user['password_hash']);
-        
+
+        // Create PHP session for this employee
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+        $_SESSION['userId'] = $user['id'];
+        $_SESSION['email'] = $user['email'];
+        $_SESSION['role'] = $user['role'] ?? 'employee';
+        $_SESSION['shop_id'] = $tokenData['shop_id'];
+        $_SESSION['logged_in_at'] = time();
+
         Response::success([
             'token' => $jwtToken,
             'user' => $user,
@@ -523,7 +573,30 @@ function employeeRegisterWithToken($db) {
         Response::error('Registration failed', 500, $e->getMessage());
     }
 }
-?>
+
+function logout() {
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+
+    // Unset all session variables
+    $_SESSION = [];
+
+    // If it's desired to kill the session cookie as well, do so.
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000,
+            $params['path'], $params['domain'],
+            $params['secure'], $params['httponly']
+        );
+    }
+
+    // Destroy the session
+    session_destroy();
+
+    Response::success(null, 'Logged out successfully');
+}
+
 function refreshToken($db) {
     $user = JWT::verify();
     

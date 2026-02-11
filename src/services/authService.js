@@ -45,7 +45,18 @@ export const authService = {
   },
 
   // Logout user
-  logout: () => {
+  logout: async () => {
+    try {
+      // Call backend to destroy PHP session
+      await apiRequest('/api/auth?endpoint=logout', {
+        method: 'POST'
+      });
+    } catch (error) {
+      console.error('Logout API call failed:', error);
+      // Continue with local cleanup even if API fails
+    }
+    
+    // Clear local storage
     localStorage.removeItem('authToken');
     localStorage.removeItem('user');
   },

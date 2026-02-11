@@ -68,6 +68,8 @@ export const AdminProvider = ({ children }) => {
       await authService.logout();
       setAdminUser(null);
       setShopOwnerData(null);
+      // Redirect to admin login page
+      window.location.href = '/admin/login';
     } catch (error) {
       setError(error.message);
       throw error;

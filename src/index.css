@@ -570,5 +570,18 @@ button:focus-visible {
   background-color: var(--purple-color);
   border-color: var(--purple-color);
 }
-  box-shadow: 0 0 0 0.2rem rgba(40, 167, 69, 0.25) !important;
+
+/* Fix navbar Sign Up button hover - prevent full white background */
+.navbar .btn-outline-light:hover {
+  background-color: rgba(255, 255, 255, 0.2) !important;
+  color: white !important;
+  border-color: white !important;
+}
+
+.navbar .btn-outline-light:focus,
+.navbar .btn-outline-light:active {
+  background-color: rgba(255, 255, 255, 0.3) !important;
+  color: white !important;
+  border-color: white !important;
+  box-shadow: 0 0 0 0.2rem rgba(255, 255, 255, 0.25) !important;
 }

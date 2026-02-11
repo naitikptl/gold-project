@@ -219,10 +219,7 @@ const Header = () => {
                 </Link>
               </li>
               <li className="nav-item">
-                <Link 
-                  className="nav-link btn btn-outline-light rounded px-3 ms-2" 
-                  to="/signup"
-                >
+                <Link className="nav-link" to="/signup">
                   <i className="fas fa-user-plus me-1"></i>
                   Sign Up
                 </Link>

@@ -279,7 +279,12 @@ function getShopByOwner($db) {
     $user = JWT::verify();
     
     try {
-        $stmt = $db->prepare("SELECT * FROM shops WHERE owner_id = ?");
+        $stmt = $db->prepare("
+            SELECT s.*, u.full_name as owner_name, u.email as owner_email 
+            FROM shops s 
+            JOIN users u ON s.owner_id = u.id 
+            WHERE s.owner_id = ?
+        ");
         $stmt->execute([$user['userId']]);
         
         $shop = $stmt->fetch();

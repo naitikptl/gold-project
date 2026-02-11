@@ -1,14 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
+import { useShop } from '../../contexts/ShopContext';
+import { useAdmin } from '../../contexts/AdminContext';
 import { getBillById } from '../../services/billService';
 import { QRCodeSVG } from 'qrcode.react';
 import { printReceipt, downloadReceiptHTML } from '../../services/pdfService';
 
 const Receipt = () => {
   const { billId } = useParams();
+  const { currentUser } = useAuth();
+  const { shop, shopId, userRole } = useShop();
+  const { adminUser, shopOwnerData } = useAdmin();
   const [bill, setBill] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  
+  // Determine if user is admin and get appropriate context
+  const isAdmin = adminUser && shopOwnerData;
+  const effectiveShopId = isAdmin ? shopOwnerData?.id : shopId;
+  const backLink = isAdmin ? '/admin/dashboard' : (userRole === 'owner' ? '/admin/dashboard' : '/my-bills');
 
   useEffect(() => {
     const loadBill = async () => {
@@ -114,8 +125,8 @@ Thank you for your business!`;
         <div className="alert alert-danger">
           <h4>Error</h4>
           <p>{error || 'Receipt not found'}</p>
-          <Link to="/my-bills" className="btn btn-primary">
-            Back to Bills
+          <Link to={backLink} className="btn btn-primary">
+            Back to {isAdmin ? 'Dashboard' : 'Bills'}
           </Link>
         </div>
       </div>
@@ -267,9 +278,9 @@ Thank you for your business!`;
                 </button>
               </div>
               <div className="col-auto">
-                <Link to="/my-bills" className="btn btn-secondary">
+                <Link to={backLink} className="btn btn-secondary">
                   <i className="fas fa-arrow-left me-1"></i>
-                  Back to Bills
+                  Back to {isAdmin ? 'Dashboard' : 'Bills'}
                 </Link>
               </div>
             </div>

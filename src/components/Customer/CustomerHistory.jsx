@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useShop } from '../../contexts/ShopContext';
+import { useAdmin } from '../../contexts/AdminContext';
 import { getAllCustomers } from '../../services/customerService';
 import { getBillsByCustomer } from '../../services/billService';
 
@@ -9,6 +10,7 @@ const CustomerHistory = () => {
   const { phone } = useParams();
   const { currentUser } = useAuth();
   const { shop, shopId, loading: shopLoading, userRole, hasPermission } = useShop();
+  const { adminUser, shopOwnerData } = useAdmin();
   const [customerData, setCustomerData] = useState(null);
   const [bills, setBills] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -16,32 +18,37 @@ const CustomerHistory = () => {
   
   // Decode phone number from URL
   const decodedPhone = decodeURIComponent(phone || '');
+  
+  // Check if user is admin
+  const isAdmin = adminUser && shopOwnerData;
+  // Get the correct shop ID (either from admin context or shop context)
+  const effectiveShopId = isAdmin ? shopOwnerData?.id : shopId;
 
   useEffect(() => {
     const loadCustomerHistory = async () => {
-      // Wait for shop context to load
-      if (shopLoading) {
+      // Wait for shop context to load (unless admin)
+      if (!isAdmin && shopLoading) {
         return;
       }
 
-      // Check if user has permission to view customer details
-      if (!hasPermission('view_customers')) {
+      // Check if user has permission to view customer details (skip for admin)
+      if (!isAdmin && !hasPermission('view_customers')) {
         setError('Access Restricted: You need "view_customers" permission to view customer details');
         setLoading(false);
         return;
       }
 
-      if (!decodedPhone || !shopId) {
+      if (!decodedPhone || !effectiveShopId) {
         setLoading(false);
         return;
       }
 
       try {
         setLoading(true);
-        console.log('Loading customer history for phone:', decodedPhone, 'shopId:', shopId);
+        console.log('Loading customer history for phone:', decodedPhone, 'shopId:', effectiveShopId);
         
         // Get all customers to find customer details
-        const allCustomersData = await getAllCustomers(shopId);
+        const allCustomersData = await getAllCustomers(effectiveShopId);
         
         // Find the specific customer by phone
         let foundCustomer = null;
@@ -73,7 +80,7 @@ const CustomerHistory = () => {
           
           // Fetch bills directly using the API endpoint that works
           console.log('Fetching bills for customer phone:', decodedPhone);
-          const customerBills = await getBillsByCustomer(decodedPhone, shopId);
+          const customerBills = await getBillsByCustomer(decodedPhone, effectiveShopId);
           console.log('Fetched bills:', customerBills);
           console.log('First bill structure:', customerBills[0]);
           console.log('First bill total_amount:', customerBills[0]?.total_amount);
@@ -86,7 +93,7 @@ const CustomerHistory = () => {
           // Even if customer not found, try to fetch bills by phone
           console.log('Customer not found in list, attempting to fetch bills by phone:', decodedPhone);
           try {
-            const customerBills = await getBillsByCustomer(decodedPhone, shopId);
+            const customerBills = await getBillsByCustomer(decodedPhone, effectiveShopId);
             console.log('Fetched bills:', customerBills);
             if (customerBills && customerBills.length > 0) {
               // If we found bills, create customer data from first bill
@@ -117,7 +124,7 @@ const CustomerHistory = () => {
     };
 
     loadCustomerHistory();
-  }, [decodedPhone, shopId, shopLoading, hasPermission]);
+  }, [decodedPhone, effectiveShopId, shopLoading, hasPermission, isAdmin]);
 
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat('en-IN', {

@@ -28,7 +28,8 @@ const AdminDashboard = () => {
     ownerName: '',
     email: '',
     phone: '',
-    address: ''
+    address: '',
+    gstNumber: ''
   });
   const [updateLoading, setUpdateLoading] = useState(false);
   const [revokeLoading, setRevokeLoading] = useState(null); // Track which token is being revoked
@@ -96,11 +97,12 @@ const AdminDashboard = () => {
       loadAnalytics();
       // Initialize edit form with current data
       setEditForm({
-        shopName: shopOwnerData.shopName || shopOwnerData.name || '',
-        ownerName: shopOwnerData.ownerName || '',
-        email: shopOwnerData.email || '',
-        phone: shopOwnerData.phone || '',
-        address: shopOwnerData.address || ''
+        shopName: shopOwnerData.shop_name || shopOwnerData.name || '',
+        ownerName: shopOwnerData.owner_name || adminUser.full_name || adminUser.fullName || '',
+        email: shopOwnerData.shop_email || shopOwnerData.email || '',
+        phone: shopOwnerData.shop_phone || shopOwnerData.phone || '',
+        address: shopOwnerData.shop_address || shopOwnerData.address || '',
+        gstNumber: shopOwnerData.gst_number || ''
       });
     } else {
       setLoading(false);
@@ -135,11 +137,12 @@ const AdminDashboard = () => {
     setIsEditingShop(false);
     // Reset form to original data
     setEditForm({
-      shopName: shopOwnerData.shopName || '',
-      ownerName: shopOwnerData.ownerName || '',
-      email: shopOwnerData.email || '',
-      phone: shopOwnerData.phone || '',
-      address: shopOwnerData.address || ''
+      shopName: shopOwnerData.shop_name || shopOwnerData.name || '',
+      ownerName: shopOwnerData.owner_name || adminUser.full_name || adminUser.fullName || '',
+      email: shopOwnerData.shop_email || shopOwnerData.email || '',
+      phone: shopOwnerData.shop_phone || shopOwnerData.phone || '',
+      address: shopOwnerData.shop_address || shopOwnerData.address || '',
+      gstNumber: shopOwnerData.gst_number || ''
     });
   };
 
@@ -155,8 +158,17 @@ const AdminDashboard = () => {
     e.preventDefault();
     setUpdateLoading(true);
     try {
+      // Map form fields to database field names
+      const updateData = {
+        shopName: editForm.shopName,
+        shopAddress: editForm.address,
+        shopPhone: editForm.phone,
+        shopEmail: editForm.email,
+        gstNumber: editForm.gstNumber
+      };
+      
       // Update shop owner document
-      await updateShopOwnerData(editForm);
+      await updateShopOwnerData(updateData);
       setIsEditingShop(false);
       // Refresh admin data to show updated information
       await refreshAdminData();
@@ -1278,6 +1290,7 @@ const AdminDashboard = () => {
                       <i className="fas fa-file-invoice-dollar me-2"></i>All Bills
                     </h5>
                     <button 
+                      type="button"
                       className="btn btn-primary btn-sm"
                       onClick={loadAllBills}
                       disabled={billsLoading}
@@ -1365,6 +1378,7 @@ const AdminDashboard = () => {
                                     to={`/receipt/${bill.id}`}
                                     className="btn btn-outline-primary btn-sm"
                                     title="View Receipt"
+                                    onClick={(e) => e.stopPropagation()}
                                   >
                                     <i className="fas fa-receipt"></i>
                                   </Link>
@@ -1381,6 +1395,7 @@ const AdminDashboard = () => {
                         <h6 className="text-muted">No bills found</h6>
                         <p className="text-muted">No bills have been created yet</p>
                         <button 
+                          type="button"
                           className="btn btn-primary"
                           onClick={loadAllBills}
                         >
@@ -1405,6 +1420,7 @@ const AdminDashboard = () => {
                     </h5>
                     <div>
                       <button 
+                        type="button"
                         className="btn btn-warning btn-sm me-2"
                         onClick={handleRecalculateStats}
                         disabled={recalculatingStats || customersLoading}
@@ -1423,6 +1439,7 @@ const AdminDashboard = () => {
                         )}
                       </button>
                       <button 
+                        type="button"
                         className="btn btn-primary btn-sm"
                         onClick={loadAllCustomers}
                         disabled={customersLoading || recalculatingStats}
@@ -1470,9 +1487,15 @@ const AdminDashboard = () => {
                                   new Date(dateValue);
                               }
                               
-                              const customerPhone = customer.phone || customer.phoneNumber || customer.phone_number;
+                              const customerPhone = customer.phone || customer.phoneNumber || customer.phone_number || customer.id;
                               const customerName = customer.name || customer.full_name || 'N/A';
-                              const isExpanded = expandedCustomers.has(customerPhone);
+                              const isExpanded = customerPhone && expandedCustomers.has(customerPhone);
+                              
+                              // Skip rendering if no phone number
+                              if (!customerPhone) {
+                                console.warn('Customer has no phone number:', customer);
+                                return null;
+                              }
                               
                               return (
                                 <React.Fragment key={customerPhone || index}>
@@ -1480,8 +1503,13 @@ const AdminDashboard = () => {
                                     <td>
                                       <button 
                                         className="btn btn-sm btn-outline-secondary"
-                                        onClick={() => toggleCustomerExpansion(customerPhone)}
+                                        onClick={(e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          toggleCustomerExpansion(customerPhone);
+                                        }}
                                         title={isExpanded ? 'Collapse Details' : 'Expand Details'}
+                                        type="button"
                                       >
                                         <i className={`fas fa-chevron-${isExpanded ? 'up' : 'down'}`}></i>
                                       </button>
@@ -1543,8 +1571,13 @@ const AdminDashboard = () => {
                                       </Link>
                                       <button 
                                         className="btn btn-outline-info btn-sm"
-                                        onClick={() => toggleCustomerExpansion(customerPhone)}
+                                        onClick={(e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          toggleCustomerExpansion(customerPhone);
+                                        }}
                                         title="Toggle Bills View"
+                                        type="button"
                                       >
                                         <i className="fas fa-list"></i>
                                       </button>
@@ -1676,6 +1709,7 @@ const AdminDashboard = () => {
                         <h6 className="text-muted">No customers found</h6>
                         <p className="text-muted">No customers have been registered yet</p>
                         <button 
+                          type="button"
                           className="btn btn-primary"
                           onClick={loadAllCustomers}
                         >
@@ -1754,7 +1788,7 @@ const AdminDashboard = () => {
                             <strong>Shop Name:</strong>
                           </div>
                           <div className="col-sm-8">
-                            {shopOwnerData?.shopName}
+                            {shopOwnerData?.shop_name || shopOwnerData?.name || 'Not provided'}
                           </div>
                         </div>
                         <div className="row mb-3">
@@ -1762,7 +1796,7 @@ const AdminDashboard = () => {
                             <strong>Owner Name:</strong>
                           </div>
                           <div className="col-sm-8">
-                            {shopOwnerData?.ownerName}
+                            {shopOwnerData?.owner_name || adminUser?.full_name || adminUser?.fullName || 'Not provided'}
                           </div>
                         </div>
                         <div className="row mb-3">
@@ -1770,7 +1804,7 @@ const AdminDashboard = () => {
                             <strong>Email:</strong>
                           </div>
                           <div className="col-sm-8">
-                            {shopOwnerData?.email}
+                            {shopOwnerData?.shop_email || shopOwnerData?.email || 'Not provided'}
                           </div>
                         </div>
                         <div className="row mb-3">
@@ -1778,7 +1812,7 @@ const AdminDashboard = () => {
                             <strong>Phone:</strong>
                           </div>
                           <div className="col-sm-8">
-                            {shopOwnerData?.phone || 'Not provided'}
+                            {shopOwnerData?.shop_phone || shopOwnerData?.phone || 'Not provided'}
                           </div>
                         </div>
                         <div className="row mb-3">
@@ -1786,7 +1820,15 @@ const AdminDashboard = () => {
                             <strong>Address:</strong>
                           </div>
                           <div className="col-sm-8">
-                            {shopOwnerData?.address || 'Not provided'}
+                            {shopOwnerData?.shop_address || shopOwnerData?.address || 'Not provided'}
+                          </div>
+                        </div>
+                        <div className="row mb-3">
+                          <div className="col-sm-4">
+                            <strong>GST Number:</strong>
+                          </div>
+                          <div className="col-sm-8">
+                            {shopOwnerData?.gst_number || 'Not provided'}
                           </div>
                         </div>
                       </>
@@ -1880,6 +1922,24 @@ const AdminDashboard = () => {
                               value={editForm.address}
                               onChange={handleFormChange}
                               placeholder="Enter shop address"
+                            />
+                          </div>
+                        </div>
+                        <div className="row mb-3">
+                          <div className="col-sm-4">
+                            <label htmlFor="gstNumber" className="form-label">
+                              <strong>GST Number:</strong>
+                            </label>
+                          </div>
+                          <div className="col-sm-8">
+                            <input
+                              type="text"
+                              id="gstNumber"
+                              name="gstNumber"
+                              className="form-control"
+                              value={editForm.gstNumber}
+                              onChange={handleFormChange}
+                              placeholder="Enter GST Number"
                             />
                           </div>
                         </div>
